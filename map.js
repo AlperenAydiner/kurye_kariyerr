@@ -1,7 +1,8 @@
+import { islands, fences } from './surfaces.js?v=7'
 import land from './relief.js?v=4'
-import { config } from './settings.js?v=6'
+import { config } from './settings.js?v=7'
 import data from './ankara.js?v=3'
-import { distance, clamp, inside } from './world.js?v=6'
+import { distance, clamp, inside } from './world.js?v=7'
 const base = document.createElement('canvas')
 base.width = 2048
 base.height = 2450
@@ -48,6 +49,18 @@ function basemap(ctx, center, k) {
     for (const [x, y] of line) ctx.lineTo(x, y)
     ctx.lineWidth = w + 1
     ctx.strokeStyle = mode === 2 ? '#fff2cf' : w >= 7 ? '#e9ad72' : '#fffaf1'
+    ctx.stroke()
+  }
+  for (const ring of islands) area(ring, '#a79f93')
+  if (center && k >= 3) {
+    ctx.strokeStyle = '#867e75'
+    ctx.lineWidth = 0.35
+    ctx.beginPath()
+    for (const [x, y, u, v] of fences) {
+      if (Math.abs(center.x - x) > half + 18 || Math.abs(center.y - y) > half + 18) continue
+      ctx.moveTo(x, y)
+      ctx.lineTo(u, v)
+    }
     ctx.stroke()
   }
   for (const p of parcels) {

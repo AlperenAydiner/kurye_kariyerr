@@ -1,7 +1,7 @@
-import { photo } from './streets.js?v=6'
-import { quality, skyline } from './lighting.js?v=6'
+import { photo } from './streets.js?v=7'
+import { quality, skyline } from './lighting.js?v=7'
 import * as T from './three/three.module.min.js'
-import { height } from './terrain.js?v=6'
+import { height } from './terrain.js?v=7'
 
 const conditions = {
   clear: [0xe2e4df, 0.002, 0xffedd1, 2.58, 1.54, 0.43],

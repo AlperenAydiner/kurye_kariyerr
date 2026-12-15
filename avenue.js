@@ -1,16 +1,36 @@
-import { apartments, bankElevation } from './frontage.js?v=6'
+import { apartments, bankElevation } from './frontage.js?v=7'
 import data from './ankara.js?v=3'
-import { config } from './settings.js?v=6'
-import { frame } from './streets.js?v=6'
+import { config } from './settings.js?v=7'
+import { frame } from './streets.js?v=7'
 
-const axis = []
-for (const [name, , , line] of data.roads) {
-  if (!name.includes('Aşkabat')) continue
+// Index all driveable street segments. Check the facade normal against the
+// closest point so courtyard walls keep their cheaper finish.
+const axis = new Map()
+for (const [name, , mode, line] of data.roads) {
+  if (mode === 2) continue
   for (let i = 1; i < line.length; i++) {
     const [x, z] = line[i - 1],
-      dx = line[i][0] - x,
-      dz = line[i][1] - z
-    axis.push({ x, z, dx, dz, sq: dx * dx + dz * dz })
+      [u, v] = line[i],
+      dx = u - x,
+      dz = v - z,
+      sq = dx * dx + dz * dz
+    if (!sq) continue
+    const reach = name.includes('Aşkabat') ? 35 : 22
+    const seg = { x, z, dx, dz, sq, reach }
+    for (
+      let a = Math.floor((Math.min(x, u) - reach) / 32);
+      a <= Math.floor((Math.max(x, u) + reach) / 32);
+      a++
+    )
+      for (
+        let b = Math.floor((Math.min(z, v) - reach) / 32);
+        b <= Math.floor((Math.max(z, v) + reach) / 32);
+        b++
+      ) {
+        const k = a + b * 1000
+        if (!axis.has(k)) axis.set(k, [])
+        axis.get(k).push(seg)
+      }
   }
 }
 const shops = new Set([...data.fronts, ...data.shops].map((f) => f[2] * 1000 + f[3]))
@@ -24,11 +44,11 @@ const palette = [
 ]
 // Use the surveyed street centerline and the outward face of each footprint.
 function alongAvenue(x, z, nx, nz) {
-  return axis.some((a) => {
+  return axis.get(Math.floor(x / 32) + Math.floor(z / 32) * 1000)?.some((a) => {
     const t = Math.max(0, Math.min(1, ((x - a.x) * a.dx + (z - a.z) * a.dz) / a.sq))
     const u = a.x + a.dx * t - x,
       v = a.z + a.dz * t - z
-    return u * u + v * v < 35 * 35 && nx * u + nz * v > 3
+    return u * u + v * v < a.reach * a.reach && nx * u + nz * v > 0.7 * Math.hypot(u, v)
   })
 }
 
@@ -53,7 +73,7 @@ export function streetWall(batch, glass, id, j, x, z, dx, dz, len, floors) {
   const step = len / n
   const metal = 0x32373a
   const rim = modern ? metal : 0xf3efe7
-  const detail = avenue || config.quality >= 2
+  const detail = !!old || config.quality >= 1
   quad(0, high * 0.5 - 0.1, 0, len, high + 0.2, plaster)
   quad(0, 1.54, 0.012, len, 3.22, shop ? trim : 0xb3a99a)
   block(0, high + 0.15, 0.17, len + 0.38, 0.37, 0.84, trim)
@@ -106,7 +126,7 @@ export function streetWall(batch, glass, id, j, x, z, dx, dz, len, floors) {
       )
       quad(u + w * 0.1, center, 0.092, 0.062, h, rim)
       if (modern || step > 3.6) quad(u, center + h * 0.26, 0.096, w, 0.048, rim)
-      if (detail) {
+      if (detail && config.quality >= 2) {
         block(u, center - h / 2 - 0.074, 0.119, w + 0.28, 0.095, 0.29, rim)
         if ((id + level + i) % 4 === 1 && !modern) {
           const drop = h * 0.26
@@ -136,7 +156,7 @@ export function streetWall(batch, glass, id, j, x, z, dx, dz, len, floors) {
           block(u + k * step * 0.24, y + 0.8, 1.18, 0.039, 1, 0.048, metal)
         }
         block(u, y + 1.32, 1.14, step, 0.062, 0.13, metal)
-        if ((id + level) % 2) {
+        if (config.quality >= 2 && (id + level) % 2) {
           block(u, y + 1.39, 1.18, 0.89, 0.18, 0.2, 0x8b432d)
           for (let k = -2; k < 3; k++)
             block(

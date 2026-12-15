@@ -1,20 +1,18 @@
-import { landmarks } from './frontage.js?v=6'
-import { config } from './settings.js?v=6'
-import { finish } from './lighting.js?v=6'
+import { landmarks } from './frontage.js?v=7'
+import { config } from './settings.js?v=7'
+import { finish } from './lighting.js?v=7'
 import * as T from './three/three.module.min.js'
-import { Batch, texture } from './geometry.js?v=6'
+import { Batch, texture } from './geometry.js?v=7'
 import data from './ankara.js?v=3'
 
 const photos = new Map()
 export function photo(file) {
   if (photos.has(file)) return photos.get(file)
   const fallback = texture(2, 2, (g) => {
-    if (file === 'cinar.webp') return
     g.fillStyle =
       {
         'asfalt.webp': '#84807b',
         'asfalt-normal.webp': '#8080ff',
-        'parke.webp': '#928982',
         'kaldirim.webp': '#87817b',
         'acik.webp': '#93bcea',
         'kapali.webp': '#b2bbcc',
@@ -39,10 +37,8 @@ export function photo(file) {
 
 for (const file of [
   'asfalt.webp',
-  'parke.webp',
   'pencere.webp',
   'vitrin.webp',
-  'cinar.webp',
   'kaldirim.webp',
   'acik.webp',
   'kapali.webp',
@@ -336,20 +332,5 @@ export function signals(tile, side) {
       s = Math.sin(a)
     for (let t = -w / 2 + 0.5; t < w / 2 - 0.17; t += 0.82)
       side.strip(x - c * 1.48, z - s * 1.48, x + c * 1.48, z + s * 1.48, 0.44, 0.021, 0xe2e1d8, t)
-  }
-  const seen = []
-  for (const [x, z, a, w, direction] of data.signals) {
-    const sign = direction === 'backward' ? -1 : 1
-    const u = x - Math.sin(a) * sign * (w / 2 + 0.53),
-      v = z + Math.cos(a) * sign * (w / 2 + 0.53)
-    if (seen.some((p) => Math.hypot(u - p[0], v - p[1]) < 3.7)) continue
-    seen.push([u, v])
-    const { block } = frame(tile(u, v), u, v, -a - (sign * Math.PI) / 2)
-    block(0, 1.83, 0, 0.095, 3.66, 0.095, 0x56575a)
-    block(0, 3.15, 0, 0.44, 1.2, 0.27, 0x292b2e)
-    for (let i = 0; i < 3; i++) {
-      block(0, 3.48 - 0.34 * i, 0.154, 0.235, 0.235, 0.042, [0x69251c, 0x593e21, 0x28ee86][i])
-      block(0, 3.61 - 0.34 * i, 0.22, 0.3, 0.04, 0.21, 0x222428)
-    }
   }
 }

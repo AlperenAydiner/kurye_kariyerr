@@ -1,5 +1,8 @@
-import { avenuePoint } from './boulevard.js?v=6'
-import { config } from './settings.js?v=6'
+import { roadAt, signs } from './rules.js?v=7'
+import { blockedGap, islands, raised } from './surfaces.js?v=7'
+import { park, parkedAt } from './contacts.js?v=7'
+import { tour, avenuePoint } from './boulevard.js?v=7'
+import { config, starts } from './settings.js?v=7'
 import land from './relief.js?v=4'
 import data from './ankara.js?v=3'
 
@@ -73,7 +76,7 @@ export function inside(x, y, ring, buffer = 0) {
   return within
 }
 export function obstructed(x, y, radius = 0.32) {
-  return grid.get(tile(x, y))?.some((r) => inside(x, y, r, radius)) || false
+  return blockedGap(x, y, radius) || grid.get(tile(x, y))?.some((r) => inside(x, y, r, radius)) || false
 }
 export const scenery = []
 const streetGrid = new Map()
@@ -92,8 +95,8 @@ function streetItem(kind, x, y, h, seed) {
     ((x > 587 && x < 596 && y > 661 && y < 683) || (x > 596 && x < 601 && y > 651 && y < 659))
   )
     return
-  const radius = kind === 'cart' ? 1 : kind === 'tree' ? 0.24 : 0.12
-  if (obstructed(x, y, radius + 0.35) || streetObstacle(x, y, 3)) return
+  const radius = kind === 'cart' ? 1 : kind === 'cabinet' ? 0.61 : kind === 'tree' ? 0.24 : 0.12
+  if (obstructed(x, y, radius + 0.35) || streetObstacle(x, y, kind === 'sign' ? 0.8 : 3)) return
   if (places.some((p) => distance(p, { x, y }) + distance(p.curb, { x, y }) < distance(p, p.curb) + 3))
     return
   if (data.stops.some(([u, v]) => Math.hypot(u - x, v - y) < 3.5)) return
@@ -104,6 +107,19 @@ function streetItem(kind, x, y, h, seed) {
       const key = i + 1000 * j
       if (!streetGrid.has(key)) streetGrid.set(key, [])
       streetGrid.get(key).push(item)
+    }
+  }
+  return item
+}
+for (const sign of signs) {
+  const offset = sign.width / 2 + 0.54
+  for (const shift of [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6]) {
+    const x = sign.x - sign.dy * offset + sign.dx * shift,
+      y = sign.y + sign.dx * offset + sign.dy * shift
+    if (!raised(x, y)) continue
+    if (streetItem('sign', x, y, sign.h, 0)) {
+      sign.post = [x, y]
+      break
     }
   }
 }
@@ -128,17 +144,41 @@ for (const [, w, mode, line] of data.roads) {
     if (len > 0.2) roadSegments.push({ a, b, w, len, h: bearing(a, b) })
   }
 }
+// Anchor lines to poles on one side of each residential street.
+export const wires = []
+for (const { a, w, len, h } of roadSegments) {
+  if (w < 4 || len < 31 || w > 9) continue
+  const facing = h + ((noise(a.x) < 0.5 ? -1 : 1) * Math.PI) / 2
+  let prev
+  for (let d = 7; d < len - 5; d += 27) {
+    const p = ahead(ahead(a, h, d), facing, w / 2 + 1.17)
+    if (
+      roadSegments.some(({ a, b, w, len }) => {
+        const t = clamp(((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (len * len), 0, 1)
+        return Math.hypot(p.x - a.x - (b.x - a.x) * t, p.y - a.y - (b.y - a.y) * t) < w / 2 + 0.81
+      })
+    )
+      continue
+    const pole = streetItem('pole', p.x, p.y, facing, Math.floor(d + a.x))
+    if (pole && prev && distance(prev, pole) < 40) wires.push([prev, pole])
+    prev = pole
+  }
+}
 for (const { a, b, w, len, h } of roadSegments) {
-  if (w < 5) continue
+  if (w < 3.8) continue
   for (const k of [-1, 1])
     for (let d = 8 + noise(a.x * k) * 5; d < len - 5; d += 11 + noise(d) * 6) {
       const seed = Math.floor(noise(a.y * k + d) * 99999)
       const kind =
         config.stalls && w > 6 && (seed % 30 === 1 || seed === 16261)
           ? 'cart'
-          : seed % 5 === 0
-            ? 'lamp'
-            : 'tree'
+          : seed % 11 === 2
+            ? 'cabinet'
+            : seed % 5 === 0
+              ? w > 7
+                ? 'arc'
+                : 'lamp'
+              : 'tree'
       if (kind === 'tree' && !config.trees) continue
       const facing = h + (k * Math.PI) / 2
       const p = ahead(ahead(a, h, d), facing, w / 2 + (kind === 'cart' ? 2.15 : 1.58))
@@ -152,15 +192,100 @@ for (const { a, b, w, len, h } of roadSegments) {
         })
       )
         continue
-      streetItem(kind, p.x, p.y, facing, seed)
+      streetItem(kind, p.x, p.y, kind === 'arc' ? facing + Math.PI : facing, seed)
     }
 }
 if (config.trees)
   for (const [x, y] of [...data.trees, ...land.parkTrees]) streetItem('tree', x, y, 0, 7)
 
+// One source for parked geometry, navigation and collisions, even before the renderer loads.
+const random = (n) => Math.abs(Math.sin(n * 33.827) * 5382.52) % 1
+if (config.traffic)
+  for (const [name, width, mode, line] of data.roads) {
+    if (mode === 2 || width < 7.9) continue
+    const avenue = name.includes('Aşkabat')
+    for (let j = 1; j < line.length; j++) {
+      const [x, z] = line[j - 1],
+        dx = line[j][0] - x,
+        dz = line[j][1] - z,
+        length = Math.hypot(dx, dz)
+      const ux = dx / length,
+        uz = dz / length
+      for (const s of [-1, 1]) {
+        for (let d = avenue ? 6 : 9; d < length - 5; d += avenue ? 6.3 : 13) {
+          const seed = Math.floor(random(x * 3 + z + d + s) * 2001)
+
+          const px = x + ux * d,
+            pz = z + uz * d
+
+          const carOffset = s * (width / 2 - 1.09)
+          const cx = px + uz * carOffset,
+            cz = pz - ux * carOffset
+          if (
+            config.traffic &&
+            (avenue
+              ? s === -1 && seed % 10 < [0, 4, 9, 10][config.traffic]
+              : seed % (mode === 1 ? 5 : 8) < config.traffic) &&
+            (avenue || width >= 9 || (mode === 1 && width >= 7.9 && s === 1)) &&
+            !places.some((p) => distance(p.curb, point(cx, cz)) < (avenue ? 3.57 : 6))
+          ) {
+            const type =
+              config.car >= 0 ? config.car : avenue && seed % 4 === 0 ? 6 : Math.floor(seed / 7) % 6
+            if (
+              tour.some((p) => distance(p, point(cx, cz)) < 3.65) ||
+              starts.some(([, x, y]) => Math.hypot(cx - x, cz - y) < 3.6)
+            )
+              continue
+            // Keep through lanes, zebra crossings and adjoining side roads open.
+            if (
+              parkedAt(cx, cz, 2.5) ||
+              data.crossings.some(([x, y]) => Math.hypot(cx - x, cz - y) < 5.8)
+            )
+              continue
+            if (
+              roadSegments.some(({ a, b, len, w }) => {
+                const t = clamp(
+                  ((cx - a.x) * (b.x - a.x) + (cz - a.y) * (b.y - a.y)) / (len * len),
+                  0,
+                  1,
+                )
+                return (
+                  Math.hypot(cx - a.x - (b.x - a.x) * t, cz - a.y - (b.y - a.y) * t) <
+                  Math.min(2.4, w / 2)
+                )
+              })
+            )
+              continue
+            park([
+              cx,
+              cz,
+              Math.atan2(-ux, -uz),
+              type === 6
+                ? 0xf5f5ef
+                : type === 7
+                  ? 0xffad0e
+                  : avenue
+                    ? [0xdedede, 0xbcbec2, 0x30333c, 0x952731, 0xf2f2ef, 0x606569, 0xf8f6ee][seed % 7]
+                    : [0xf7f2ed, 0x772529, 0x6a7377, 0x293e55, 0xe8e5dc, 0xbbbcc0][seed % 6],
+              type,
+            ])
+          }
+        }
+      }
+    }
+  }
+const circles = islands.map((ring) => ({ ring, x: ring[0][0], y: ring[0][1] }))
 export function valid(scene, x, y) {
   if (scene === 'city')
-    return data.boundary.some((b) => inside(x, y, b, 100)) && !obstructed(x, y) && !streetObstacle(x, y)
+    return (
+      data.boundary.some((b) => inside(x, y, b, 100)) &&
+      !obstructed(x, y) &&
+      !streetObstacle(x, y) &&
+      !parkedAt(x, y) &&
+      !circles.some(
+        (p) => Math.abs(p.x - x) < 45 && Math.abs(p.y - y) < 45 && inside(x, y, p.ring, 0.3),
+      )
+    )
   if (Math.abs(x) > 4.65 || Math.abs(y) > 3.65) return false
   if (scene === 'shop')
     return y >= -1.68 && !(Math.abs(x) > 1.7 && Math.abs(x) < 4.36 && Math.abs(y - 0.9) < 1.32)
@@ -295,9 +420,35 @@ function detour(a, b, scene) {
   }
   return [b]
 }
+function lanePath(path) {
+  const lane = []
+  let prev = null
+  for (let i = 1; i < path.length - 1; i++) {
+    const a = path[i - 1],
+      b = path[i],
+      d = distance(a, b)
+    if (d < 0.1) continue
+    const h = bearing(a, b)
+    const road = roadAt((a.x + b.x) / 2, (a.y + b.y) / 2, h)
+    const off = road?.lane || 0
+    const side = (p) => ahead(p, h + Math.PI / 2, off)
+    if (!prev || Math.cos(prev.h - h) < 0.98 || Math.abs(prev.off - off) > 0.12) {
+      const p = side(ahead(a, h, Math.min(2, d * 0.25)))
+      if (valid('city', p.x, p.y)) lane.push(p)
+    }
+    const next = i < path.length - 2 ? path[i + 1] : null
+    const bend = next && Math.cos(bearing(b, next) - h) < 0.98
+    const p = side(ahead(b, h, bend ? -Math.min(2, d * 0.25) : 0))
+    lane.push(valid('city', p.x, p.y) ? p : b)
+    prev = { h, off }
+  }
+  lane.push(path.at(-1))
+  return lane
+}
 export function route(start, end, scene, riding) {
-  const path =
+  let path =
     scene === 'city' && (riding || distance(start, end) > 45) ? roadRoute(start, end, !riding) : [end]
+  if (riding && scene === 'city' && path.length > 2) path = lanePath(path)
   const output = []
   let current = start
   for (const p of path) {

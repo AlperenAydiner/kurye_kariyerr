@@ -7,7 +7,7 @@ import {
   cars,
   climates,
   staticKeys,
-} from './settings.js?v=6'
+} from './settings.js?v=7'
 import { $, icon, save } from './ui.js?v=4'
 
 export function tester({ open, close, companies, cameras, key, hasSave, onApply }) {
@@ -82,7 +82,8 @@ export function tester({ open, close, companies, cameras, key, hasSave, onApply 
         [1, 'Normal'],
         [1.55, 'Hızlı'],
       ]) +
-      toggle('center', 'Sürüşte kamerayı ortala')
+      toggle('center', 'Sürüşte kamerayı ortala') +
+      toggle('assist', 'Şerit takibi')
     )
   }
   function bindFields() {

@@ -1,13 +1,14 @@
-import { config } from './settings.js?v=6'
-import { quality, reflect } from './lighting.js?v=6'
-import { height, grade } from './terrain.js?v=6'
-import { environment } from './weather.js?v=6'
+import { floorHeight } from './surfaces.js?v=7'
+import { config } from './settings.js?v=7'
+import { quality, reflect } from './lighting.js?v=7'
+import { height, grade } from './terrain.js?v=7'
+import { environment } from './weather.js?v=7'
 import * as T from './three/three.module.min.js'
-import { cityScene } from './city.js?v=6'
-import { interiors } from './interiors.js?v=6'
-import { person, motorcycle, parcel } from './models.js?v=6'
-import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js?v=6'
-import { mesh, group, texture } from './geometry.js?v=6'
+import { cityScene } from './city.js?v=7'
+import { interiors } from './interiors.js?v=7'
+import { person, motorcycle, parcel } from './models.js?v=7'
+import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js?v=7'
+import { mesh, group, texture } from './geometry.js?v=7'
 
 export const cameras = ['Takip', 'Geniş açı', 'Kask', 'Cadde']
 export const turn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -36,7 +37,7 @@ function navigation(scene) {
     target.position.copy(v(line.at(-1), 0.07 * Math.sin(time * 0.005)))
     target.scale.setScalar(s.scene === 'city' ? 1 : 0.61)
     const outside = s.scene === 'city'
-    const floor = (p) => (outside ? height(p.x, p.y) : 0)
+    const floor = (p) => (outside ? floorHeight(p.x, p.y) : 0)
     target.position.y += floor(line.at(-1))
     let a = s,
       index = 0
@@ -260,8 +261,8 @@ function setup(canvas) {
     rooms(s, anim)
     const parked = s.riding ? s : s.park
     bike.root.visible = shade.visible = city
-    const base = city ? height(s.x, s.y) : 0
-    const roadY = city ? height(parked.x, parked.y) : 0
+    const base = city ? floorHeight(s.x, s.y) : 0
+    const roadY = city ? floorHeight(parked.x, parked.y) : 0
     bike.root.position.copy(v(parked, roadY))
     bike.root.rotation.order = 'YXZ'
     bike.root.rotation.x = city
@@ -288,7 +289,7 @@ function setup(canvas) {
     if (pack.visible) {
       const hand = v(ahead(ahead(s, s.heading, 0.41), s.heading + Math.PI / 2, 0.29), base + 0.69)
       const desk = new T.Vector3(0, 1.14, -2.23)
-      const cargo = v(ahead(s.park, s.parkAngle, -0.67), height(s.park.x, s.park.y) + 1.18)
+      const cargo = v(ahead(s.park, s.parkAngle, -0.67), floorHeight(s.park.x, s.park.y) + 1.18)
       const customer = v(doors[s.order.door], 0.89).add(new T.Vector3(0.4, 0, -0.48))
       const pair = {
         load: [hand, cargo],

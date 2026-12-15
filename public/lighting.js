@@ -1,6 +1,6 @@
 import * as T from './three/three.module.min.js'
-import { texture, Batch, group } from './geometry.js?v=6'
-import { config } from './settings.js?v=6'
+import { texture, Batch, group } from './geometry.js?v=7'
+import { config } from './settings.js?v=7'
 
 const hash = (n) => Math.abs(Math.sin(n * 31.7) * 14712.7) % 1
 export const quality = [

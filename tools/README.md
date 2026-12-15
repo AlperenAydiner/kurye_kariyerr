@@ -42,3 +42,11 @@ Ufukta üç sıra temsili apartman bulunur. Uzak cepheler için tek bir pencere 
 Test ayarları → Sürüş ve Mola → Sürüş kontrolleri ekranları aynı ayarları kullanır. Tek çubuk, oklarla pedallar ve çubukla pedallar arasında geçiş yapılabilir. Kamera kaydırma yönü, hızı ve sürüşte otomatik ortalama ayrı ayrı ayarlanır.
 
 Grafik düzeyi ana menüde Test ayarları → Şehir bölümündedir. Dört düzeyin çözünürlük, gölge haritası ve çizim mesafesi sınırları `public/lighting.js` içinde tanımlanır. Yüksek ve Ultra düzeyleri asfalt normal haritasını ve motor malzemelerinde çevre yansımasını kullanır. Cephe yansımaları temsili bir çevre dokusundan örneklenir. Oyunun çalışması için harici doku servisi gerekmez.
+
+## Kaldırımlar, apartman araları ve trafik
+
+`python tools/blocks.py` için Shapely 2.1 veya üstü gerekir. Araç yollarının birleşik alanı, kaldırım yüzeyinden çıkarılır. Kavşaklarda yolların çevrelediği dairesel alanlar göbek olarak kullanılır. `public/blocks.js` ortak köşe koordinatlarını santimetre cinsinden, bahçe çitlerini metre cinsinden tutar. Teslimat kapılarıyla yol arasındaki bağlantılar, kayıtlı yaya yolları ve araç yolları çit üretiminden çıkarılır. Çitler ve kaldırımlar yaklaşık oyun geometrisidir.
+
+`node tools/traffic.mjs` ile şerit, engel, şerit değiştirme, yaya önceliği, ışık ve DUR kurallarını kontrol edin. `node tools/check.mjs` statik engellerle birlikte tüm teslimat rotalarını tarar. Yol ya da bina verisi değiştiğinde önce `blocks.py` çalıştırılmalıdır.
+
+Trafik ışıklarının konumları ve yaya geçitleri harita verisinden gelir. Işık süreleri, yol öncelikleri ve hız sınırları oyun için tanımlanmıştır. Otomatik sürüşte şerit ve ışık kontrolü açıktır. Manuel sürüşte Test ayarları → Sürüş → Şerit takibi, gaz verirken yönü dengeler. Yön komutu bu yardımı geçersiz kılar.

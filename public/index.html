@@ -12,7 +12,7 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2312131d'/%3E%3Cpath d='M17 3 4 19h10l-3 10 17-17H18L23 3Z' fill='orange'/%3E%3C/svg%3E"
     />
     <title>Kurye Kariyeri • Ankara</title>
-    <link rel="stylesheet" href="style.css?v=6" />
+    <link rel="stylesheet" href="style.css?v=7" />
   </head>
   <body>
     <main id="home">
@@ -50,7 +50,9 @@
       <button id="camera" class="square" aria-label="Kamerayı değiştir">
         <i data-icon="camera"></i>
       </button>
-      <div id="speed" hidden></div>
+      <div id="speed" hidden>
+        <span id="limit">30</span><span id="km"></span><small id="trafficHint"></small>
+      </div>
       <div id="notice" hidden role="status"></div>
       <div id="stick"><div></div></div>
       <div id="arrows" hidden>
@@ -73,6 +75,6 @@
     <div id="overlay" hidden>
       <section role="dialog" aria-modal="true" aria-labelledby="panelTitle" id="panel"></section>
     </div>
-    <script type="module" src="game.js?v=6"></script>
+    <script type="module" src="game.js?v=7"></script>
   </body>
 </html>

@@ -1116,3 +1116,59 @@ small {
     transform: translateX(-50%);
   }
 }
+#speed {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px 4px 4px;
+  pointer-events: none;
+}
+#limit {
+  display: grid;
+  place-items: center;
+  color: #1a1f26;
+  background: #fff;
+  font: bold 14px Arial;
+  width: 30px;
+  height: 30px;
+  border: 3px solid #da3429;
+  border-radius: 50%;
+}
+#speed.danger {
+  background: #951b17ed;
+  color: white;
+}
+#trafficHint {
+  color: #fff;
+  position: absolute;
+  bottom: calc(100% + 5px);
+  font: 14px Barlow;
+  background: inherit;
+  border-radius: 7px;
+  padding: 5px 8px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#trafficHint:empty {
+  display: none;
+}
+@media (max-width: 540px) and (orientation: portrait) {
+  #speed {
+    top: calc(var(--top) + 158px);
+    right: var(--right);
+    max-width: none;
+    bottom: auto;
+    left: auto;
+    transform: none;
+  }
+  #game.tour #speed {
+    top: calc(var(--top) + 78px);
+  }
+  #trafficHint {
+    top: calc(100% + 5px);
+    bottom: auto;
+    right: 0;
+    left: auto;
+    transform: none;
+  }
+}

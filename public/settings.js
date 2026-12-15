@@ -50,6 +50,7 @@ export const defaults = {
   car: -1,
   drive: 'stick',
   steering: 1,
+  assist: true,
   look: 'free',
   sensitivity: 1,
   center: true,

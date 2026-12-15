@@ -1,6 +1,6 @@
-import { config, bikes } from './settings.js?v=6'
+import { config, bikes } from './settings.js?v=7'
 import * as T from './three/three.module.min.js'
-import { texture, Batch, box, ball, group, tube, link, mesh, sign } from './geometry.js?v=6'
+import { texture, Batch, box, ball, group, tube, link, mesh, sign } from './geometry.js?v=7'
 const dark = 0x1b1b26,
   denim = 0x24314a,
   white = 0xfff2d7,

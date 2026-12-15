@@ -1,7 +1,10 @@
-import { tour } from './boulevard.js?v=6'
-import { config, optionsKey, weather, climates, bikes, starts, orderDelay } from './settings.js?v=6'
-import { tester } from './tester.js?v=6'
-import { grade } from './terrain.js?v=6'
+import { roadAt, instruction, permitted } from './rules.js?v=7'
+import { passable, passAround } from './motion.js?v=7'
+import { nearby } from './contacts.js?v=7'
+import { tour } from './boulevard.js?v=7'
+import { config, optionsKey, weather, climates, bikes, starts, orderDelay } from './settings.js?v=7'
+import { tester } from './tester.js?v=7'
+import { grade } from './terrain.js?v=7'
 import { $, icon, modal, go, close, notify, tone, engineSound, save, load, sound } from './ui.js?v=4'
 import {
   spawn,
@@ -21,9 +24,9 @@ import {
   valid,
   nearest,
   route,
-} from './world.js?v=6'
-import { draw, cameras, turn, cameraBearing } from './art.js?v=6'
-import { map, atlasControls } from './map.js?v=6'
+} from './world.js?v=7'
+import { draw, cameras, turn, cameraBearing } from './art.js?v=7'
+import { map, atlasControls } from './map.js?v=7'
 
 const companies = [
   { name: 'Yemeksepeti', color: '#ec1854', rate: 95, tip: 20, tag: 'YS' },
@@ -159,6 +162,7 @@ function offer() {
   tone(1100, 0.25, 0.15)
 }
 function visit(i) {
+  nearby.length = 0
   release()
   const { x, y, heading, pan } = tour[i]
   Object.assign(s, {
@@ -179,6 +183,9 @@ function visit(i) {
 function start(guided = config.mode === 'tour') {
   $('home').hidden = true
   $('game').hidden = false
+  nearby.length = 0
+  law = {}
+  nextPass = 0
   playing = true
   closePanel()
   free = guided || config.mode === 'free'
@@ -320,6 +327,10 @@ function help() {
     [
       'route',
       'Mavi yolu takip et veya “Rotayı izle”ye dokun. Hedefe varınca sağdaki düğmeyle işlem yap. Klavyede E tuşunu kullanabilirsin.',
+    ],
+    [
+      'location',
+      'Şerit takibi gaz verirken yönü dengeler. Otomatik sürüş hız sınırlarına, ışıklara, DUR ve yol ver levhalarına uyar. Elle sürerken hız göstergesindeki uyarıları takip et.',
     ],
     ['box', 'Restorana gir, paketi tezgahtan al. Dışarı çıkıp motorun çantasına yerleştir.'],
     [
@@ -559,6 +570,7 @@ function refresh() {
 
 function change(stage, scene = s.scene, position = s) {
   s.stage = stage
+  if (s.scene !== scene) nearby.length = 0
   s.scene = scene
   s.x = position.x
   s.y = position.y
@@ -582,13 +594,15 @@ function toggleBike() {
   if (anim || panel || s.scene !== 'city' || s.held) return
   release()
   if (s.riding) {
+    const onFoot = { scene: 'city', riding: false }
+    const spot = [1, -1, 1.4, -1.4, 0.55, -0.55, 2, 0]
+      .map((side) => ahead(s, s.heading + (side * Math.PI) / 2, 1.16))
+      .find((p) => passable(onFoot, p.x, p.y) && passable(onFoot, (s.x + p.x) / 2, (s.y + p.y) / 2))
+    if (!spot) return notify('İnmek için biraz boşluk bırak')
     s.parkAngle = s.heading
     s.park = point(s.x, s.y)
     s.riding = false
-    const spot = [1, -1]
-      .map((side) => ahead(s, s.heading + (side * Math.PI) / 2, 1.16))
-      .find((p) => valid('city', p.x, p.y))
-    change(s.stage, 'city', spot || s)
+    change(s.stage, 'city', spot)
     if (target) s.heading = bearing(s, target)
     persist()
   } else if (distance(s, s.park) <= 1.95) {
@@ -821,6 +835,51 @@ const held = (a, b) => Number(keys.has(a) || keys.has(b))
 let elapsed = 0,
   lastRefresh = 0,
   lastSave = 0
+let nextPass = 0
+let law = {},
+  note = '',
+  lastWarning = 0
+const messages = {
+  red: 'Kırmızı ışık',
+  amber: 'Sarı ışık',
+  green: 'Yeşil ışık',
+  cross: 'Yaya geçidi',
+  yield: 'Yol ver',
+  stop: 'DUR',
+}
+function trafficGuide() {
+  if (!s.riding || s.scene !== 'city') return null
+  const road = roadAt(s.x, s.y, s.heading)
+  const rule = instruction(law, s.x, s.y, s.heading, elapsed, Math.abs(s.velocity), nearby)
+  const limit = road?.seg.limit || 30
+  const speeding = s.velocity * 3.6 > limit + 1
+  const reverse = road?.wrong && road.dist < road.seg.width / 2 && s.velocity > 1.5
+  let msg = rule && rule.d < 21 ? messages[rule.state] : ''
+  if (rule?.wait && rule.room < 8)
+    msg = rule.state === 'cross' ? 'Yayaya yol ver' : rule.state === 'stop' ? 'DUR' : msg + ' · Dur'
+  if (reverse) msg = 'Ters yön'
+  if (!msg && speeding) msg = 'Hız sınırı'
+  const danger = reverse || speeding || rule?.wait
+  const label = limit + '|' + msg + '|' + danger
+  if (note !== label) {
+    note = label
+    $('limit').textContent = limit
+    $('trafficHint').textContent = msg
+    $('speed').classList.toggle('danger', !!danger)
+  }
+  if (
+    !auto &&
+    rule?.wait &&
+    rule.room < -0.55 &&
+    rule.room > -2.75 &&
+    s.velocity > 1 &&
+    elapsed - lastWarning > 2200
+  ) {
+    notify(messages[rule.state] + ' ihlali', 1400)
+    lastWarning = elapsed
+  }
+  return { road, rule, limit }
+}
 function move(dt) {
   let dx = stick.x + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
   let dy = stick.y + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp')
@@ -838,6 +897,7 @@ function move(dt) {
     auto = false
     refresh()
   }
+  const guide = trafficGuide()
   const motor = bikes[s.bike]
   const speed = s.riding ? motor.speed / 3.6 : equipped(1) ? 4.45 : 3.28
   const incline = s.scene === 'city' ? grade(s.x, s.y, s.heading) : 0
@@ -847,7 +907,8 @@ function move(dt) {
   const before = point(s.x, s.y)
   let steer = 0
   if (auto) {
-    s.velocity = Math.min(speed, Math.max(0, s.velocity) + dt * acceleration)
+    const cap = guide ? permitted(guide.rule, guide.limit / 3.6) : speed
+    s.velocity = Math.min(speed, cap, Math.max(0, s.velocity) + dt * acceleration)
     let budget = s.velocity * dt
     while (points.length && budget > 0) {
       const next = points[0],
@@ -859,14 +920,19 @@ function move(dt) {
       const desired = bearing(s, next)
       const diff = turn(s.heading, desired)
       steer = clamp(diff * 1.5, -1, 1)
-      s.heading += diff * clamp(dt * (s.riding ? 8 : 14), 0, 1)
-      const amount = Math.min(dist, budget)
+      const amount = Math.min(dist, budget, 0.18)
+      const newHeading =
+        s.heading + diff * clamp((amount / (s.velocity || 1)) * (s.riding ? 10 : 16), 0, 1)
       const p = ahead(s, desired, amount)
-      if (!valid(s.scene, p.x, p.y)) {
-        auto = false
-        refresh()
+      if (!passable(s, p.x, p.y, desired)) {
+        s.velocity = 0
+        if (elapsed >= nextPass) {
+          passAround(s, points)
+          nextPass = elapsed + 340
+        }
         break
       }
+      s.heading = newHeading
       Object.assign(s, p)
       budget -= amount
       if (amount === dist) points.shift()
@@ -881,7 +947,22 @@ function move(dt) {
     let heading = s.heading
     if (s.riding) {
       const horizontal = clamp((Math.abs(dx) - 0.063) / 0.937, 0, 1) * Math.sign(dx)
-      const request = horizontal * (0.38 + 0.62 * Math.abs(horizontal))
+      let request = horizontal * (0.38 + 0.62 * Math.abs(horizontal))
+      const lane = guide?.road
+      if (
+        config.assist &&
+        lane &&
+        !lane.wrong &&
+        s.velocity > 1.5 &&
+        Math.abs(dx) < 0.08 &&
+        lane.dist < lane.seg.width * 0.5
+      ) {
+        const angle = turn(s.heading, lane.h)
+        if (Math.abs(angle) < 0.31) {
+          const adjust = Math.atan2(lane.lane - lane.offset, Math.max(5, s.velocity * 0.92))
+          request = clamp((angle + clamp(adjust, -0.23, 0.23)) * 2, -0.57, 0.57)
+        }
+      }
       steering += (request - steering) * (1 - Math.exp(-dt * (manual ? 11 : 17)))
       const fraction = Math.abs(s.velocity) / speed
       const rate = (2.42 - 1.57 * fraction) * config.steering
@@ -893,7 +974,8 @@ function move(dt) {
       const delta = desired > s.velocity && s.velocity >= 0 ? acceleration : brake
       s.velocity = approach(s.velocity, desired, dt * delta)
       steer = steering * Math.min(1, Math.abs(s.velocity) * 0.55)
-      s.heading += steering * rate * dt * (s.velocity < -0.1 ? -1 : 1)
+      const proposed = s.heading + steering * rate * dt * (s.velocity < -0.1 ? -1 : 1)
+      if (passable(s, s.x, s.y, proposed)) s.heading = proposed
       heading = s.heading
     } else {
       steering = 0
@@ -907,9 +989,9 @@ function move(dt) {
     const steps = Math.max(1, Math.ceil((Math.abs(s.velocity) * dt) / 0.2))
     for (let i = 0; i < steps; i++) {
       const p = ahead(s, heading, (s.velocity * dt) / steps)
-      if (valid(s.scene, p.x, p.y)) Object.assign(s, p)
-      else if (!s.riding && valid(s.scene, p.x, s.y)) s.x = p.x
-      else if (!s.riding && valid(s.scene, s.x, p.y)) s.y = p.y
+      if (passable(s, p.x, p.y, heading)) Object.assign(s, p)
+      else if (!s.riding && passable(s, p.x, s.y)) s.x = p.x
+      else if (!s.riding && passable(s, s.x, p.y)) s.y = p.y
       else {
         s.velocity = 0
         break
@@ -969,10 +1051,10 @@ function loop(time) {
     }
   }
   engineSound(!panel && s.riding && s.moving && !document.hidden, s.bike)
-  $('speed').hidden = !s.riding || s.camera === 2 || (s.stop != null && !s.moving)
+  $('speed').hidden = !s.riding || (s.stop != null && !s.moving)
   if (s.riding) {
     const text = Math.round(Math.abs(s.velocity) * 3.6) + ' km/sa'
-    if ($('speed').textContent !== text) $('speed').textContent = text
+    if ($('km').textContent !== text) $('km').textContent = text
   }
   draw($('world'), s, company(), points, elapsed, anim)
 }

@@ -18,3 +18,17 @@ node tools/check.mjs
 ```
 
 Koordinatlar doğuya ve güneye doğru artan metrelerdir. `houses` içinde ilk `municipal` adet kayıt belediyenin bina izleridir. `numbers` dizisi x, y, dış kapı numarası, bina indeksi, cephe kenarı ve numarataj tipi taşır. Negatif indeksler eşleştirilemeyen noktaları belirtir. `fronts` içinde son değer OSM için 1, Overture için 0'dır. Yerleşim, adres ve kat bilgileri gerçek dünya verilerine dayanır. Doku ve vitrin seçimi görsel bir yaklaşımdır.
+
+## Yükseklik ve çevre
+
+`public/relief.js` için GDAL komut satırı araçları, NumPy ve Shapely 2.x gerekir. Yukarıdaki OSM kutusunu ve Copernicus DEM GLO-30 N39 E032 karosunu kullanın.
+
+```sh
+curl -fL https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N39_00_E032_00_DEM/Copernicus_DSM_COG_10_N39_00_E032_00_DEM.tif -o /tmp/glo30.tif
+python tools/relief.py /tmp/glo30.tif /tmp/ankara.osm
+node tools/check.mjs
+```
+
+`grid` desimetre cinsinden yumuşatılmış yüzey yüksekliğini taşır. Oyun bu değerleri 40 metrelik hücrelerde iki doğrultuda doğrusal olarak ara değerleyip 880 metreyi çıkarır. Yol kaplaması, araçlar, rota çizgisi ve kamera aynı yüzeyi kullanır. `perimeter` sınır dışındaki OSM yapılarını, `infill` yalnızca oyun için eklenen apartmanları içerir. Üretim sırasında sabit bir rastgelelik tohumu kullanılır. Böylece aynı konumda kaydedilen bir kariyer tekrar açıldığında engeller yer değiştirmez.
+
+`node tools/check.mjs` başlangıç noktalarını, ağaç ve tezgâh engellerini, hava durumuna göre sipariş sürelerini, bina girişlerini ve bir tam teslimat adresi döngüsünü denetler.

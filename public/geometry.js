@@ -1,3 +1,4 @@
+import { bend } from './terrain.js?v=4'
 import * as T from './three/three.module.min.js'
 const boxGeometry = new T.BoxGeometry()
 const roundGeometry = new T.SphereGeometry(1, 16, 12)
@@ -149,7 +150,7 @@ export class Batch {
         )
     }
   }
-  build(parent, material, shadow = true) {
+  build(parent, material, shadow = true, terrain = true) {
     if (!this.pos.length) return
     const g = new T.BufferGeometry()
     for (const [n, arr, size] of [
@@ -158,7 +159,8 @@ export class Batch {
       ['uv', this.uv, 2],
     ])
       g.setAttribute(n, new T.Float32BufferAttribute(arr, size))
-    g.computeVertexNormals()
+    if (terrain) bend(g)
+    else g.computeVertexNormals()
     const m = mesh(parent, g, material, 0, 0, 0)
     m.castShadow = shadow
     return m

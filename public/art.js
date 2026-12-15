@@ -1,56 +1,18 @@
+import { height, grade } from './terrain.js?v=4'
+import { environment } from './weather.js?v=4'
 import * as T from './three/three.module.min.js'
-import { cityScene } from './city.js?v=3'
-import { interiors } from './interiors.js?v=3'
-import { person, motorcycle, parcel } from './models.js'
-import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js?v=3'
-import { mesh, group, texture } from './geometry.js'
+import { cityScene } from './city.js?v=4'
+import { interiors } from './interiors.js?v=4'
+import { person, motorcycle, parcel } from './models.js?v=4'
+import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js?v=4'
+import { mesh, group, texture } from './geometry.js?v=4'
 
 export const cameras = ['Takip', 'Geniş açı', 'Kask']
 export const turn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 const v = (p, height = 0) => new T.Vector3(p.x, height, p.y)
-function environment(scene) {
-  const sky = new T.Mesh(
-    new T.SphereGeometry(370, 32, 20),
-    new T.ShaderMaterial({
-      side: T.BackSide,
-      depthWrite: false,
-      vertexShader:
-        'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 dir;
-  void main(){
-   vec3 d=normalize(dir);
-   float sun=max(0.,dot(d,normalize(vec3(0.46,.65,-.6))));
-   vec3 c=mix(vec3(.98,.84,.65),vec3(.12,.53,.94),smoothstep(-.08,.55,d.y));
-   c+=pow(sun,17.)*vec3(.56,.29,.09)+pow(sun,740.)*2.;
-   gl_FragColor=vec4(c,1.);
-   #include <colorspace_fragment>
-  }`,
-    }),
-  )
-  scene.add(sky)
-  const fill = new T.HemisphereLight(0xfff7ef, 0xe1d1bd, 1.84)
-  const sun = new T.DirectionalLight(0xffe6bd, 2.11)
-  sun.castShadow = true
-  Object.assign(sun.shadow.camera, { left: -33, right: 33, bottom: -33, top: 33, near: 1, far: 175 })
-  sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.mapSize.set(1024, 1024)
-  sun.shadow.bias = -0.00034
-  sun.shadow.normalBias = 0.034
-  scene.add(sun, fill, sun.target)
-  scene.fog = new T.FogExp2(0xf6e5cc, 0.0105)
-  return (s, camera) => {
-    sky.position.copy(camera.position)
-    sky.visible = s.scene === 'city'
-    const x = Math.round(s.x),
-      z = Math.round(s.y)
-    sun.position.set(x + 38, 62, z - 34)
-    sun.target.position.set(x, 0, z)
-    fill.intensity = sky.visible ? 1.81 : 2.46
-  }
-}
 function navigation(scene) {
   const geo = new T.BufferGeometry()
-  const positions = new T.BufferAttribute(new Float32Array(1800), 3)
+  const positions = new T.BufferAttribute(new Float32Array(14400), 3)
   geo.setAttribute('position', positions)
   const ribbon = mesh(
     scene,
@@ -71,10 +33,21 @@ function navigation(scene) {
     if (!target.visible) return
     target.position.copy(v(line.at(-1), 0.07 * Math.sin(time * 0.005)))
     target.scale.setScalar(s.scene === 'city' ? 1 : 0.61)
+    const outside = s.scene === 'city'
+    const floor = (p) => (outside ? height(p.x, p.y) : 0)
+    target.position.y += floor(line.at(-1))
     let a = s,
       index = 0
     const size = s.riding ? 0.19 : 0.087
-    for (const b of line) {
+    const path = []
+    for (const goal of line) {
+      const p = path.at(-1) || s
+      const parts = Math.ceil(distance(p, goal) / 4)
+      for (let k = 1; k < parts; k++)
+        path.push(point(p.x + ((goal.x - p.x) * k) / parts, p.y + ((goal.y - p.y) * k) / parts))
+      path.push(goal)
+    }
+    for (const b of path) {
       const d = distance(a, b) || 1,
         dx = ((a.y - b.y) * size) / d,
         dz = ((b.x - a.x) * size) / d
@@ -86,7 +59,7 @@ function navigation(scene) {
         [a, -1],
         [b, -1],
       ])
-        positions.setXYZ(index++, p.x + sign * dx, 0.067, p.y + sign * dz)
+        positions.setXYZ(index++, p.x + sign * dx, floor(p) + 0.108, p.y + sign * dz)
       if (index >= positions.count - 6) break
       a = b
     }
@@ -104,7 +77,7 @@ function setup(canvas) {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(58, 1, 0.055, 420)
+    camera = new T.PerspectiveCamera(58, 1, 0.085, 800)
   scene.background = new T.Color(0x414757)
   const sky = environment(scene)
   const world = cityScene(scene),
@@ -134,6 +107,9 @@ function setup(canvas) {
   )
   shade.rotation.x = -Math.PI / 2
   shade.castShadow = false
+  let resolution = 1.5,
+    slow = 0,
+    frames = 0
   let heading = null,
     drag = null,
     pitch = 0,
@@ -161,11 +137,13 @@ function setup(canvas) {
       pitch = 0
     }
     prevScene = s.scene
-    if (!drag && s.moving) {
+    if (!drag && s.moving && s.riding) {
       pitch *= Math.exp(-dt * 6)
       yaw *= Math.exp(-dt * 6)
     }
-    heading += turn(heading, s.heading) * (1 - Math.exp(-dt * (helmet ? 16 : 7)))
+    if (s.riding || !outside)
+      heading += turn(heading, s.heading) * (1 - Math.exp(-dt * (helmet ? 16 : 7)))
+    cameraBearing = heading + yaw
     camera.fov = portrait ? 67 : 56
     let eye, focus
     if (anim?.kind === 'lift') {
@@ -211,6 +189,10 @@ function setup(canvas) {
         else walker.root.visible = false
       }
     }
+    if (outside) {
+      eye.y += height(eye.x, eye.z)
+      focus.y += height(focus.x, focus.z)
+    }
     camera.position.copy(eye)
     camera.lookAt(focus)
     camera.updateProjectionMatrix()
@@ -224,7 +206,16 @@ function setup(canvas) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h) return
-    const ratio = Math.min(window.devicePixelRatio, 1.5, Math.sqrt(1250000 / (w * h)))
+    // Reassess after sustained slow frames, keeping the HTML controls at native resolution.
+    if (dt > 0) {
+      if (dt > 0.038) slow++
+      if (++frames === 90) {
+        if (slow > 52) resolution = Math.max(0.85, resolution - 0.2)
+        else if (slow < 4) resolution = Math.min(1.5, resolution + 0.1)
+        frames = slow = 0
+      }
+    }
+    const ratio = Math.min(window.devicePixelRatio, resolution, Math.sqrt(1250000 / (w * h)))
     if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) {
       renderer.setPixelRatio(ratio)
       renderer.setSize(w, h, false)
@@ -236,26 +227,35 @@ function setup(canvas) {
     rooms(s, anim)
     const parked = s.riding ? s : s.park
     bike.root.visible = shade.visible = city
-    bike.root.position.copy(v(parked))
+    const base = city ? height(s.x, s.y) : 0
+    const roadY = city ? height(parked.x, parked.y) : 0
+    bike.root.position.copy(v(parked, roadY))
+    bike.root.rotation.order = 'YXZ'
+    bike.root.rotation.x = city
+      ? Math.atan(grade(parked.x, parked.y, s.riding ? s.heading : s.parkAngle))
+      : 0
     bike.root.rotation.y = -(s.riding ? s.heading : s.parkAngle)
-    shade.position.copy(v(parked, 0.042))
+    shade.position.copy(v(parked, roadY + 0.062))
     shade.rotation.order = 'YXZ'
     shade.rotation.y = bike.root.rotation.y
+    shade.rotation.x = -Math.PI / 2 + bike.root.rotation.x
     bike.update(s, company, anim, Math.round(Math.abs(s.velocity) * 3.6), time)
     rider.root.visible = s.riding && s.camera !== 2
-    rider.root.position.copy(v(s))
+    rider.root.position.copy(v(s, base))
+    rider.root.rotation.order = 'YXZ'
+    rider.root.rotation.x = bike.root.rotation.x
     rider.root.rotation.y = -s.heading
     rider.root.rotation.z = bike.root.rotation.z = s.riding ? s.lean : 0
     walker.root.visible = !s.riding
-    walker.root.position.copy(anim?.kind === 'lift' ? new T.Vector3() : v(s))
+    walker.root.position.copy(anim?.kind === 'lift' ? new T.Vector3() : v(s, base))
     walker.root.rotation.y = anim?.kind === 'lift' ? Math.PI : -s.heading
     walker.stride(time, s.moving, s.held)
     for (const model of [rider, walker]) model.jacket.color.set(company.color)
     pack.visible = Boolean(s.held || s.stage === 'pickup' || (anim && anim.kind !== 'lift'))
     if (pack.visible) {
-      const hand = v(ahead(ahead(s, s.heading, 0.41), s.heading + Math.PI / 2, 0.29), 0.69)
+      const hand = v(ahead(ahead(s, s.heading, 0.41), s.heading + Math.PI / 2, 0.29), base + 0.69)
       const desk = new T.Vector3(0, 1.14, -2.23)
-      const cargo = v(ahead(s.park, s.parkAngle, -0.67), 1.18)
+      const cargo = v(ahead(s.park, s.parkAngle, -0.67), height(s.park.x, s.park.y) + 1.18)
       const customer = v(doors[s.order.door], 0.89).add(new T.Vector3(0.4, 0, -0.48))
       const pair = {
         load: [hand, cargo],
@@ -270,10 +270,11 @@ function setup(canvas) {
     }
     navigate(s, line, time, anim)
     positionCamera(s, line, anim, dt)
-    sky(s, camera)
+    sky(s, camera, time)
     renderer.render(scene, camera)
   }
 }
+export let cameraBearing = 0
 let render
 export function draw(canvas, ...args) {
   render ??= setup(canvas)

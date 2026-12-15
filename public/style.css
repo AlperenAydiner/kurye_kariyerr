@@ -743,3 +743,233 @@ small {
     margin: auto;
   }
 }
+#tester {
+  position: absolute;
+  left: max(3.1vw, var(--left));
+  top: max(4vh, var(--top));
+  color: #fff6ed;
+  border-radius: 24px;
+  padding: 6px 17px 6px 12px;
+  background: #071528c9;
+  border: 1px solid #ffffff38;
+  backdrop-filter: blur(10px);
+  min-height: 44px;
+  font-size: 15px;
+  line-height: 1;
+  text-align: left;
+}
+#tester i {
+  color: #ff8044;
+  font-size: 21px;
+}
+#profile {
+  display: block;
+  font-size: 11px;
+  color: #ced6e4;
+  margin-top: 4px;
+}
+@media (orientation: portrait) {
+  #tester {
+    top: var(--top);
+    left: var(--left);
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #tester {
+    left: auto;
+    right: calc(max(3.1vw, var(--right)) + 118px);
+  }
+}
+@media (max-width: 700px) and (orientation: landscape) {
+  #profile {
+    display: none;
+  }
+  #tester {
+    padding: 0;
+    min-width: 44px;
+  }
+  #tester span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(100%);
+  }
+}
+#panel.settings {
+  width: min(450px, 100%);
+  padding: 0 18px;
+  background: #0e1a2b;
+  color: #f7f8fc;
+  border: 1px solid #ffffff30;
+  border-radius: 24px;
+  box-shadow: 0 18px 55px #0006;
+}
+.settings header {
+  background: #0e1a2b;
+  padding: 17px 18px 12px;
+  margin: 0 -18px;
+  border: 0;
+  color: inherit;
+  transform: none;
+}
+.settings #panelTitle {
+  font:
+    25px Barlow,
+    sans-serif;
+  transform: none;
+  color: white;
+  text-shadow: none;
+}
+.settings header button {
+  border-radius: 50%;
+  background: #ffffff14;
+  color: white;
+  transform: none;
+}
+.settings .tabs {
+  display: flex;
+  background: #071120;
+  border-radius: 14px;
+  padding: 4px;
+  gap: 5px;
+  margin: 2px 0 15px;
+}
+.tabs button {
+  flex: 1;
+  font-size: 15px;
+  padding: 10px 4px;
+  color: #abb7c6;
+  border-radius: 11px;
+}
+.tabs button[aria-pressed='true'] {
+  background: #26384c;
+  color: white;
+}
+.fleet {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.fleet button {
+  padding: 11px;
+  border: 1px solid #ffffff20;
+  border-radius: 13px;
+  background: #162437;
+  justify-content: start;
+  gap: 10px;
+  min-height: 47px;
+  font-size: 15px;
+}
+.fleet button[aria-pressed='true'] {
+  background: #ff793516;
+  border-color: #ff7935;
+}
+.fleet svg {
+  color: var(--swatch);
+  font-size: 24px;
+}
+.fleet small {
+  margin-left: auto;
+  color: #c7d1df;
+  white-space: nowrap;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 10px 0;
+  border-bottom: 1px solid #ffffff13;
+  min-height: 49px;
+  font-size: 15px;
+}
+.choice select {
+  background: #213249;
+  border: 0;
+  color: white;
+  font:
+    16px Barlow,
+    sans-serif;
+  max-width: 62%;
+  padding: 8px;
+  border-radius: 10px;
+}
+.choice input {
+  appearance: none;
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border-radius: 16px;
+  background: #44576a;
+  margin: 1px;
+}
+.choice input:before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  background: white;
+  height: 18px;
+  width: 18px;
+  border-radius: 50%;
+}
+.choice input:checked {
+  background: #ff7026;
+}
+.choice input:checked:before {
+  left: 21px;
+}
+.settings p {
+  font-size: 14px;
+  color: #bcc9d9;
+  line-height: 1.45;
+  margin: 15px 0;
+}
+.settings footer {
+  display: flex;
+  gap: 10px;
+  position: sticky;
+  bottom: 0;
+  background: #0e1a2b;
+  padding: 15px 0;
+  z-index: 2;
+}
+.settings footer button,
+.danger {
+  font: 16px Barlow;
+  border-radius: 24px;
+  padding: 12px 14px;
+  color: #ddd;
+  background: #24364a;
+  min-height: 46px;
+}
+.settings footer button:last-child {
+  flex: 1;
+  background: #ff772e;
+  color: #081426;
+}
+.settings .danger,
+#confirmReset {
+  color: #ffaba6;
+  background: #7028274a;
+}
+#stick {
+  width: clamp(110px, 29vmin, 148px);
+  touch-action: none;
+  border: 2px solid #ffffff90;
+  background: radial-gradient(circle, #0f1d3270 30%, #0b142ab8 95%);
+}
+#stick div {
+  background: linear-gradient(#fff, #cad2db);
+  width: 42%;
+  height: 42%;
+  border: 2px solid #24334a;
+  pointer-events: none;
+}
+#stick:active {
+  border-color: #ffad61;
+}
+#stick:active div {
+  background: #ff833f;
+}

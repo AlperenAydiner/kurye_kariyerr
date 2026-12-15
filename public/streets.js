@@ -1,5 +1,5 @@
 import * as T from './three/three.module.min.js'
-import { Batch, texture } from './geometry.js'
+import { Batch, texture } from './geometry.js?v=4'
 import data from './ankara.js?v=3'
 
 export function photo(file) {

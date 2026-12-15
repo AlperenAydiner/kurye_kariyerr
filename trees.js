@@ -1,6 +1,6 @@
-import { texture } from './geometry.js?v=7'
-import { raised } from './surfaces.js?v=7'
-import { config } from './settings.js?v=7'
+import { texture } from './geometry.js?v=8'
+import { raised } from './surfaces.js?v=8'
+import { config } from './settings.js?v=8'
 import * as T from './three/three.module.min.js'
 
 // Small leaf sprays rather than a photograph of a whole tree. Each tree has

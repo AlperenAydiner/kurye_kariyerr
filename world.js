@@ -1,8 +1,8 @@
-import { roadAt, signs } from './rules.js?v=7'
-import { blockedGap, islands, raised } from './surfaces.js?v=7'
-import { park, parkedAt } from './contacts.js?v=7'
-import { tour, avenuePoint } from './boulevard.js?v=7'
-import { config, starts } from './settings.js?v=7'
+import { roadAt, signs } from './rules.js?v=8'
+import { blockedGap, islands, raised } from './surfaces.js?v=8'
+import { park, parkedAt } from './contacts.js?v=8'
+import { tour, avenuePoint } from './boulevard.js?v=8'
+import { config, starts } from './settings.js?v=8'
 import land from './relief.js?v=4'
 import data from './ankara.js?v=3'
 

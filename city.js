@@ -1,28 +1,30 @@
-import { wildlife } from './wildlife.js?v=7'
-import { leaves, plant } from './trees.js?v=7'
-import { trafficSigns } from './signals.js?v=7'
-import { instruction, permitted, laneOffset, crossings } from './rules.js?v=7'
-import { parked, nearby as actors, body, bikeHit, hits, parkedAt } from './contacts.js?v=7'
-import { floorHeight } from './surfaces.js?v=7'
-import { streetscape, utility } from './streetlife.js?v=7'
-import { decorations, avenueLamp } from './boulevard.js?v=7'
-import { streetWall } from './avenue.js?v=7'
-import { finish, quality } from './lighting.js?v=7'
-import { photo, streetDetails, signals } from './streets.js?v=7'
+import { walkers } from './walkers.js?v=8'
+import { streetPhase } from './incidents.js?v=8'
+import { wildlife } from './wildlife.js?v=8'
+import { leaves, plant } from './trees.js?v=8'
+import { trafficSigns } from './signals.js?v=8'
+import { instruction, permitted, laneOffset, crossings } from './rules.js?v=8'
+import { parked, nearby as actors, body, bikeHit, hits, parkedAt } from './contacts.js?v=8'
+import { floorHeight } from './surfaces.js?v=8'
+import { streetscape, utility } from './streetlife.js?v=8'
+import { decorations, avenueLamp } from './boulevard.js?v=8'
+import { streetWall } from './avenue.js?v=8'
+import { finish, quality } from './lighting.js?v=8'
+import { photo, streetDetails, signals } from './streets.js?v=8'
 import * as T from './three/three.module.min.js'
 import data from './ankara.js?v=3'
-import { config, cars } from './settings.js?v=7'
+import { config, cars } from './settings.js?v=8'
 import land from './relief.js?v=4'
-import { height, grade } from './terrain.js?v=7'
-import { landscape, furniture, landmark } from './district.js?v=7'
-import { scenery, infill, streetObstacle } from './world.js?v=7'
-import { Batch, group, box, sign, texture } from './geometry.js?v=7'
-import { places, obstructed, point, distance, bearing, ahead } from './world.js?v=7'
+import { height, grade } from './terrain.js?v=8'
+import { landscape, furniture, landmark } from './district.js?v=8'
+import { scenery, infill, streetObstacle } from './world.js?v=8'
+import { Batch, group, box, sign, texture } from './geometry.js?v=8'
+import { places, obstructed, point, distance, bearing, ahead } from './world.js?v=8'
 
 const plaster = [0xffd8a6, 0xfff0d9, 0xf2b89d, 0xe0e2d7, 0xfdcf83, 0xb8d4c8, 0xe8c8ba, 0xfaf3e2]
 const paint = [0xb54528, 0x868c77, 0x98402d, 0x95382b, 0x45475a]
 const random = (n) => Math.abs(Math.sin(n * 33.827) * 5382.52) % 1
-function car(batch, x, z, angle, color, model) {
+export function car(batch, x, z, angle, color, model) {
   const [wx, hy, lz, roof, front, rear] = [
     [1, 1, 1.08, 1.47, -0.56, 1.04],
     [0.95, 1.01, 1.09, 1.46, -0.49, 0.99],
@@ -140,7 +142,10 @@ function car(batch, x, z, angle, color, model) {
       for (let i = 0; i < 14; i++)
         part(k * 0.918, 0.692 + (i % 2) * 0.061, -0.83 + i * 0.128, 0.022, 0.057, 0.122, 0x212129)
       const corner = (u, v) => at(k * u, roof + v, 0.04 + k * 0.102)
-      lettering([corner(-0.22, 0.093), corner(0.22, 0.093), corner(0.22, 0.21), corner(-0.22, 0.21)], 8)
+      lettering(
+        [corner(-0.22, 0.093), corner(0.22, 0.093), corner(0.22, 0.21), corner(-0.22, 0.21)],
+        8,
+      )
     }
   }
   part(0, 0.785, -2.098, 1.25, 0.032, 0.036, 0xbac1c8)
@@ -415,7 +420,12 @@ function contactShadows(parent) {
       if (mesh.count >= 320) return
       obj.scale.set(w, 1, d)
       obj.position.set(x, floorHeight(x, z) + 0.055, z)
-      obj.rotation.set(Math.atan(grade(x, z, h)), -h, Math.atan(grade(x, z, h + Math.PI / 2)), 'YXZ')
+      obj.rotation.set(
+        Math.atan(grade(x, z, h)),
+        -h,
+        Math.atan(grade(x, z, h + Math.PI / 2)),
+        'YXZ',
+      )
       obj.updateMatrix()
       mesh.setMatrixAt(mesh.count++, obj.matrix)
     },
@@ -465,9 +475,9 @@ function traffic(parent, mat, shadows) {
     parent.add(instances)
     return instances
   })
-  const colors = [0xecece7, 0x334456, 0xd3d5d5, 0x862525, 0x52575c, 0xe3e3dd, 0xffae0b, 0x192330].map(
-    (c) => new T.Color(c),
-  )
+  const colors = [
+    0xecece7, 0x334456, 0xd3d5d5, 0x862525, 0x52575c, 0xe3e3dd, 0xffae0b, 0x192330,
+  ].map((c) => new T.Color(c))
   const obj = new T.Object3D()
   const movements = new Map()
   let previousCars = []
@@ -532,7 +542,16 @@ function traffic(parent, mat, shadows) {
             speed *= Math.min(1, Math.max(0, (gap - 5.15) / 5))
         }
         const memory = car?.memory || {}
-        const rule = instruction(memory, p.x, p.y, h, time, (car?.speed ?? speed) * 1000, actors, 2.35)
+        const rule = instruction(
+          memory,
+          p.x,
+          p.y,
+          h,
+          time,
+          (car?.speed ?? speed) * 1000,
+          actors,
+          2.35,
+        )
         speed = Math.min(speed, permitted(rule, l.limit / 3.6) * 0.001)
         movements.set(id, { time, t, speed, p, h, memory })
         if (!bikeHit(parkedAt, p.x, p.y, h))
@@ -544,7 +563,13 @@ function traffic(parent, mat, shadows) {
       if (shown.length >= config.traffic * 12) break
       if (shown.some((v) => distance(p, v) < 4.8 && hits(v, p.x, p.y, 1.04))) continue
       const type =
-        config.car >= 0 ? config.car : avenue && id % 3 === 1 ? 7 : avenue && id % 3 === 0 ? 6 : id % 6
+        config.car >= 0
+          ? config.car
+          : avenue && id % 3 === 1
+            ? 7
+            : avenue && id % 3 === 0
+              ? 6
+              : id % 6
       if (distance(p, s) < 38) actors.push(body(p.x, p.y, h, type))
       const vehicle = pool[type]
       obj.position.set(p.x, height(p.x, p.y) + 0.018, p.y)
@@ -597,15 +622,7 @@ function pedestrians(parent, shadows) {
     const first = ahead(point(x, y), h, -width / 2 - 1)
     lanes.push({ first, mid: point(x, y), h, d: width + 2, seed: lanes.length + 1, crossing: true })
   }
-  // One batch for the animated crowd, sharing the same rounded limb geometry.
-  const shape = new T.SphereGeometry(1, config.quality === 0 ? 6 : 9, config.quality === 0 ? 4 : 7)
-  const people = new T.InstancedMesh(shape, new T.MeshLambertMaterial(), 48 * 20)
-  people.frustumCulled = false
-  people.castShadow = people.receiveShadow = true
-  parent.add(people)
-  const temp = new T.Object3D(),
-    color = new T.Color()
-  const coats = [0x35485c, 0x764236, 0x2e6055, 0xc1a785, 0xf4e2d0, 0xafa636, 0x182235, 0x753449]
+  const people = walkers(parent)
   let nearby = [],
     previous = null,
     density = -1
@@ -619,10 +636,15 @@ function pedestrians(parent, shadows) {
           random(l.seed) < (l.crossing ? [0, 0.38, 0.72, 1] : [0, 0.27, 0.55, 0.92])[config.crowd],
       )
     }
-    people.count = 0
+    people.begin()
+    let count = 0
     for (const lane of nearby.slice().sort((a, b) => distance(a.mid, s) - distance(b.mid, s))) {
       const { first, mid, h, d, seed } = lane
-      if (people.count >= config.crowd * 16 * 14 || distance(mid, s) > 80) break
+      if (count >= config.crowd * 16 || distance(mid, s) > 80) break
+      if (seed === s.incident?.victim.seed || time < lane.absentUntil) {
+        if (seed === s.incident?.victim.seed) lane.absentUntil = time + 20000
+        continue
+      }
       const speed = ((1.06 + random(seed) * 0.6) * 0.001) / d
       let phase =
         lane.last == null || time - lane.last > 500
@@ -650,55 +672,14 @@ function pedestrians(parent, shadows) {
       }
       lane.phase = phase
       lane.last = time
-      if (distance(s, p) < 38) actors.push({ ...p, radius: 0.31 })
-      const a = phase < 1 ? h : h + Math.PI,
-        cs = Math.cos(a),
-        sn = Math.sin(a)
-      const k = 0.9 + random(seed + 12) * 0.17,
-        ground = floorHeight(p.x, p.y),
-        step = Math.sin(time * 0.007 + seed)
-      const jacket = coats[seed % 8],
-        trouser = seed % 3 ? 0x283246 : 0x57514c,
-        skin = seed % 2 ? 0xd6a381 : 0xbd805e
-      function part(x, y, z, w, l, r, col, tilt = 0) {
-        temp.position.set(p.x + k * (cs * x - sn * z), ground + y * k, p.y + k * (cs * z + sn * x))
-        temp.rotation.set(tilt, -a, 0, 'YXZ')
-        temp.scale.set(w * k, l * k, r * k)
-        temp.updateMatrix()
-        people.setMatrixAt(people.count, temp.matrix)
-        people.setColorAt(people.count++, color.set(col))
-      }
+      const a = phase < 1 ? h : h + Math.PI
+      const range = distance(s, p)
+      if (range < 38) actors.push({ ...p, radius: 0.31, seed, a })
       shadows.stamp(p.x, p.y, a, 0.23, 0.15)
-      part(0, 1.17, 0, 0.23, 0.373, 0.15, jacket)
-      if (distance(p, s) < 22) {
-        part(0, 1.336, 0, 0.263, 0.122, 0.146, jacket)
-        part(0, 1.51, 0, 0.073, 0.134, 0.086, skin)
-        part(0, 1.68, 0.076, 0.136, 0.127, 0.104, 0x30231b)
-        for (const k of [-1, 1]) part(k * 0.051, 1.609, -0.125, 0.015, 0.011, 0.014, 0x291f1c)
-        part(0, 1.57, -0.134, 0.023, 0.038, 0.028, skin)
-      }
-      part(0, 1.61, 0, 0.136, 0.18, 0.135, skin)
-      part(0, 1.71, 0.018, 0.145, 0.105, 0.145, 0x2b211c)
-      if (seed % 4 === 0) part(0, 1.31, 0.165, 0.185, 0.232, 0.086, 0x353c40)
-      for (const side of [-1, 1]) {
-        const f = step * side
-        part(side * 0.109, 0.48, f * 0.15, 0.093, 0.45, 0.096, trouser, -0.36 * f)
-        part(
-          side * 0.109,
-          0.076 + Math.max(0, f) * 0.06,
-          f * 0.295 - 0.04,
-          0.095,
-          0.073,
-          0.156,
-          0x211f26,
-        )
-        part(side * 0.241, 1.164, -f * 0.1, 0.074, 0.305, 0.076, jacket, 0.35 * f)
-        part(side * 0.244, 0.875, -f * 0.195, 0.06, 0.085, 0.062, skin)
-      }
+      people.draw(seed, p.x, floorHeight(p.x, p.y), p.y, a, time, range < 19)
+      count++
     }
-    people.visible = !!people.count
-    people.instanceMatrix.needsUpdate = true
-    if (people.instanceColor) people.instanceColor.needsUpdate = true
+    people.finish()
   }
 }
 
@@ -878,12 +859,15 @@ export function cityScene(parent) {
       mat.emissive.set(snowy ? 0x252933 : 0)
       shadows.mesh.count = 0
       // Keep last frame's car footprints while the walkers choose their next step.
+      const cordon = streetPhase(s.incident?.phase)
       const carsBefore = actors.filter((a) => !a.radius)
       actors.length = 0
       actors.push(...carsBefore)
+      if (cordon) actors.push({ ...s.incident.victim, radius: 7 })
       crowd(s, time)
       actors.splice(0, carsBefore.length)
       drive(s, time)
+      if (cordon) actors.shift()
       animals(s, time)
       shadows.mesh.instanceMatrix.needsUpdate = true
       for (const sector of sectors) {
@@ -912,7 +896,9 @@ export function cityScene(parent) {
           sector.distant = distant.build(city, facade, false)
         }
         if (sector.distant) sector.distant.visible = !root.visible && range < quality.range + 182
-        if (range < 125) for (const [x, z, a] of t.parked) shadows.stamp(x, z, -a)
+        const closed =
+          cordon && range < 150 && t.parked.some(([x, z]) => Math.hypot(s.x - x, s.y - z) < 10)
+        if (range < 125 && !closed) for (const [x, z, a] of t.parked) shadows.stamp(x, z, -a)
         if (range < 95)
           for (const p of t.items) {
             if (p.kind === 'cart') shadows.stamp(p.x, p.y, -p.h, 0.76, 0.27)
@@ -927,19 +913,21 @@ export function cityScene(parent) {
           }
           const parking = new Batch()
           for (const args of t.parked) car(parking, ...args)
-          parking.build(root, autoPaint)
+          sector.parking = parking.build(root, autoPaint)
           sector.detail = t.detail.build(root, mat)
 
           sector.ids = t.houses.map((h) => h[3])
           t.detail = null
         }
+        if (sector.parking) sector.parking.visible = !closed
         if (sector.detail) sector.detail.visible = range < quality.range
         if (root.visible && !sector.blocks) {
           sector.blocks = group(root)
           const shell = new Batch()
           stone(sector.blocks, t, shell)
           const canopy = new Batch()
-          for (const p of t.items) if (p.kind === 'tree' || p.kind === 'grove') plant(shell, canopy, p)
+          for (const p of t.items)
+            if (p.kind === 'tree' || p.kind === 'grove') plant(shell, canopy, p)
           canopy.build(sector.blocks, trees)
           const walls = new Batch()
           const panes = new Batch()

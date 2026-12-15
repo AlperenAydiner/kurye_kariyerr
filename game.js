@@ -1,11 +1,32 @@
-import { roadAt, instruction, permitted } from './rules.js?v=7'
-import { passable, passAround } from './motion.js?v=7'
-import { nearby } from './contacts.js?v=7'
-import { tour } from './boulevard.js?v=7'
-import { config, optionsKey, weather, climates, bikes, starts, orderDelay } from './settings.js?v=7'
-import { tester } from './tester.js?v=7'
-import { grade } from './terrain.js?v=7'
-import { $, icon, modal, go, close, notify, tone, engineSound, save, load, sound } from './ui.js?v=4'
+import { roadAt, instruction, permitted } from './rules.js?v=8'
+import { passable, passAround } from './motion.js?v=8'
+import {
+  crash,
+  gameDay,
+  advanceCase,
+  caseText,
+  remaining,
+  tickCases,
+  durations,
+} from './incidents.js?v=8'
+import { nearby, struckWalker } from './contacts.js?v=8'
+import { tour } from './boulevard.js?v=8'
+import { config, optionsKey, weather, climates, bikes, starts, orderDelay } from './settings.js?v=8'
+import { tester } from './tester.js?v=8'
+import { grade } from './terrain.js?v=8'
+import {
+  $,
+  icon,
+  modal,
+  go,
+  close,
+  notify,
+  tone,
+  engineSound,
+  save,
+  load,
+  sound,
+} from './ui.js?v=4'
 import {
   spawn,
   startAngle,
@@ -24,9 +45,9 @@ import {
   valid,
   nearest,
   route,
-} from './world.js?v=7'
-import { draw, cameras, turn, cameraBearing } from './art.js?v=7'
-import { map, atlasControls } from './map.js?v=7'
+} from './world.js?v=8'
+import { draw, cameras, turn, cameraBearing } from './art.js?v=8'
+import { map, atlasControls } from './map.js?v=8'
 
 const companies = [
   { name: 'Yemeksepeti', color: '#ec1854', rate: 95, tip: 20, tag: 'YS' },
@@ -180,7 +201,7 @@ function visit(i) {
   rideBack = auto = false
   refresh()
 }
-function start(guided = config.mode === 'tour') {
+function start(guided = config.mode === 'tour', rehearsal = false) {
   $('home').hidden = true
   $('game').hidden = false
   nearby.length = 0
@@ -188,12 +209,12 @@ function start(guided = config.mode === 'tour') {
   nextPass = 0
   playing = true
   closePanel()
-  free = guided || config.mode === 'free'
+  free = guided || rehearsal || config.mode === 'free'
   $('game').classList.toggle('tour', guided)
   s = free ? null : career
   const fresh = !s
   if (fresh) {
-    const [, x, y, heading] = starts[config.location]
+    const [, x, y, heading] = starts[rehearsal ? 0 : config.location]
     s = {
       company: free ? config.company : companyIndex,
       scene: 'city',
@@ -225,13 +246,22 @@ function start(guided = config.mode === 'tour') {
   previousFrame = ''
   setWeather()
   if (!guided) s.pan = 0
-  if (guided) visit(0)
+  if (rehearsal) {
+    s.rehearsal = true
+    s.velocity = 14
+    s.weather = 'clear'
+    const victim = { ...ahead(s, s.heading, 1.25), seed: 13, radius: 0.31 }
+    crash(s, victim, roadAt(victim.x, victim.y, s.heading), () => 0.2)
+  }
+  if (s.incident) syncCase()
+  else if (guided) visit(0)
   else if (fresh && !free) nextOrder()
   else if (s.stage === 'wait' && (!config.delay || Date.now() >= s.readyAt)) newOrder()
   else {
     refresh()
     if (s.stage === 'offer') offer()
   }
+  if (!s.incident) showCase()
   persist()
 }
 function choose() {
@@ -322,7 +352,7 @@ function help() {
     ],
     [
       'camera',
-      'Kamera düğmesi veya C tuşuyla takip, geniş açı, kask ve cadde arasında geçiş yap. Etrafına bakmak için görüntüyü sürükle.',
+      'Kamera düğmesi veya C tuşuyla takip, geniş açı, kask ve cadde arasında geçiş yap. Bakmak istediğin yöne sürükle. İki kez dokunarak ortala. Mola menüsünden kaydırma yönünü ters çevirebilirsin.',
     ],
     [
       'route',
@@ -331,6 +361,10 @@ function help() {
     [
       'location',
       'Şerit takibi gaz verirken yönü dengeler. Otomatik sürüş hız sınırlarına, ışıklara, DUR ve yol ver levhalarına uyar. Elle sürerken hız göstergesindeki uyarıları takip et.',
+    ],
+    [
+      'walk',
+      'Yaya kazalarında polis tutanak tutar ve ambulans gelir. Duruşma 2–4 oyun günü sonra yapılır. Bir oyun günü 90 saniye sürer. Mahkeme beraat veya 5 dakika hapis kararı verebilir. Bu olaylar kurgusaldır.',
     ],
     ['box', 'Restorana gir, paketi tezgahtan al. Dışarı çıkıp motorun çantasına yerleştir.'],
     [
@@ -354,7 +388,8 @@ function pause() {
     'pause',
     'MOLA',
     `<h3>${company().name} · ${bikes[s.bike].name}</h3>
-    <p>${s.count} teslimat · ${cash(s.money)}</p>
+    <p>${s.count} teslimat · ${cash(s.money)} · ${gameDay(s)}. gün</p>
+    ${s.docket?.length ? s.docket.map((c) => '<p>Dosya #' + c.id + ' · Duruşmaya ' + Math.ceil((c.due - s.dutyTime) / 1000) + ' sn</p>').join('') : ''}
     ${go('close', 'DEVAM ET')}${chip('controls', 'Sürüş kontrolleri', 'bike')}${chip('help', 'Nasıl oynanır?', 'help')}
     ${chip('toggle', sound ? 'Sesi kapat' : 'Sesi aç', sound ? 'volume' : 'mute')}
     ${s.stage === 'offer' ? chip('company', 'Şirket değiştir', 'bike') : ''}
@@ -377,11 +412,13 @@ function exitPanel() {
   closePanel()
 }
 function menu() {
-  if (s.stop != null && new URLSearchParams(location.search).get('cadde') === '7')
+  if (s.rehearsal || (s.stop != null && new URLSearchParams(location.search).get('cadde') === '7'))
     history.replaceState(null, '', location.pathname)
   persist()
   release()
   playing = false
+  $('game').classList.remove('incident')
+  $('caseHud').hidden = true
   $('home').hidden = false
   $('game').hidden = true
   s = career
@@ -394,7 +431,7 @@ const actions = {
   help,
   controls: () =>
     driving(() => {
-      if (config.look === 'locked' || config.look === 'horizontal') s.pan = 0
+      s.pan = 0
       inputLayout()
     }),
   pause,
@@ -591,6 +628,7 @@ function inputLayout() {
   $('pedals').hidden = mode === 'stick'
 }
 function toggleBike() {
+  if (s.incident) return
   if (anim || panel || s.scene !== 'city' || s.held) return
   release()
   if (s.riding) {
@@ -649,7 +687,7 @@ function delivered() {
   )
 }
 function interact() {
-  if (panel || anim || !playing) return
+  if (panel || anim || !playing || s.incident) return
   if (s.stop != null && !rideBack && s.stop + 1 < tour.length) return visit(s.stop + 1)
   if (s.stage === 'free' && !rideBack) return menu()
   if (s.stage === 'wait' && !rideBack) return atlas()
@@ -712,7 +750,7 @@ function interact() {
   }
 }
 function switchCamera() {
-  if (!s.riding || panel || anim) return
+  if (!s.riding || panel || anim || s.incident) return
   s.pan = 0
   s.camera = (s.camera + 1) % cameras.length
   if (s.stop == null) {
@@ -734,7 +772,7 @@ function endContact(e) {
   contacts.delete(e.pointerId)
   button.classList.remove('down')
   if (button.id === 'brake') braking = false
-  if (playing && !panel) {
+  if (playing && !panel && !s.incident) {
     refresh()
     persist()
   }
@@ -797,7 +835,7 @@ $('stick').onlostpointercapture = (e) => {
     if (!pressed('brake')) braking = false
     stick = point(0, 0)
     $('stick').firstElementChild.style.transform = ''
-    if (playing && !panel) {
+    if (playing && !panel && !s.incident) {
       refresh()
       persist()
     }
@@ -811,6 +849,13 @@ window.addEventListener('keydown', (e) => {
   }
   if (panel || !playing || anim || e.repeat) return
 
+  if (s.incident) {
+    if (e.code === 'KeyE' || e.code === 'Space') {
+      e.preventDefault()
+      $('caseNext').click()
+    }
+    return
+  }
   keys.add(e.code)
   if (e.code === 'KeyE' || e.code === 'Space') {
     e.preventDefault()
@@ -879,6 +924,57 @@ function trafficGuide() {
     lastWarning = elapsed
   }
   return { road, rule, limit }
+}
+function showCase() {
+  const c = s.incident
+  $('game').classList.toggle('incident', !!c)
+  $('caseHud').hidden = !c
+  if (!c) return
+  const [title, detail, action] = caseText(s)
+  $('caseNumber').textContent =
+    (s.rehearsal ? 'Deneme' : 'Ankara') + ' · Dosya ' + String(c.id).padStart(3, '0')
+  $('caseTitle').textContent = title
+  $('caseDetail').textContent = detail
+  $('countdown').hidden = c.phase !== 'cell'
+  if (c.phase === 'cell') $('countdown').textContent = remaining(c, Date.now())
+  $('caseNext').hidden = !action
+  $('caseNext').textContent = action || ''
+}
+function syncCase() {
+  release()
+  auto = false
+  law = {}
+  previousFrame = ''
+  s.pan = 0
+  showCase()
+  if (!s.incident) {
+    lastLabel = ''
+    refresh()
+    notify(s.docket?.length ? 'Duruşma takvimi Mola menüsünde' : 'Dosya kapandı')
+  } else {
+    const phase = s.incident.phase
+    if (phase === 'impact') tone(85, 0.5)
+    else if (phase === 'police' || phase === 'rescue') {
+      for (let i = 0; i < 6; i++) tone(i % 2 ? 550 : 730, 0.32, i * 0.32)
+    } else tone(640, 0.22)
+  }
+  persist()
+}
+$('caseNext').onclick = () => {
+  if (!playing || panel || !s.incident || $('caseNext').hidden) return
+  if (advanceCase(s, Date.now())) syncCase()
+}
+function updateCases(dt) {
+  const now = Date.now()
+  if (tickCases(s, dt, now)) syncCase()
+  if (s.incident?.phase === 'cell') {
+    const text = remaining(s.incident, now)
+    if ($('countdown').textContent !== text) $('countdown').textContent = text
+  }
+  if ((s.docket?.length || durations[s.incident?.phase]) && elapsed - lastSave > 1800) {
+    persist()
+    lastSave = elapsed
+  }
 }
 function move(dt) {
   let dx = stick.x + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
@@ -993,6 +1089,14 @@ function move(dt) {
       else if (!s.riding && passable(s, p.x, s.y)) s.x = p.x
       else if (!s.riding && passable(s, s.x, p.y)) s.y = p.y
       else {
+        if (s.riding && Math.abs(s.velocity) >= 1.1 && valid('city', p.x, p.y)) {
+          const victim = struckWalker(p.x, p.y, heading)
+          if (victim) {
+            crash(s, victim, roadAt(victim.x, victim.y, heading))
+            syncCase()
+            return
+          }
+        }
         s.velocity = 0
         break
       }
@@ -1020,7 +1124,8 @@ let lastTime = 0,
   previousFrame = ''
 function loop(time) {
   requestAnimationFrame(loop)
-  const dt = Math.min(85, time - lastTime)
+  const realDt = Math.min(1000, Math.max(0, time - lastTime))
+  const dt = Math.min(85, realDt)
   lastTime = time
   if (!playing) return
   const frameKey = panel + '|' + innerWidth + '|' + innerHeight
@@ -1028,6 +1133,7 @@ function loop(time) {
   previousFrame = frameKey
   if (!panel) {
     elapsed += dt
+    if (!anim && !document.hidden) updateCases(realDt)
     if (anim) {
       anim.progress += dt / anim.duration
       if (anim.progress >= 1) {
@@ -1037,7 +1143,7 @@ function loop(time) {
         tone(990, 0.14)
         done()
       }
-    } else {
+    } else if (!s.incident) {
       if (s.stop == null && config.weather === 'random' && elapsed >= nextWeather) {
         setWeather()
         notify(climates[s.weather])
@@ -1056,8 +1162,9 @@ function loop(time) {
     const text = Math.round(Math.abs(s.velocity) * 3.6) + ' km/sa'
     if ($('km').textContent !== text) $('km').textContent = text
   }
-  draw($('world'), s, company(), points, elapsed, anim)
+  draw($('world'), s, company(), s.incident ? [] : points, elapsed, anim)
 }
 document.fonts.ready.then(() => requestAnimationFrame(loop))
 
 if (new URLSearchParams(location.search).get('cadde') === '7') start(true)
+else if (new URLSearchParams(location.search).get('senaryo') === 'kaza') start(false, true)

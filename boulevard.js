@@ -1,6 +1,6 @@
 import * as T from './three/three.module.min.js'
-import { Batch, texture } from './geometry.js?v=7'
-import { config } from './settings.js?v=7'
+import { Batch, texture } from './geometry.js?v=8'
+import { config } from './settings.js?v=8'
 import data from './ankara.js?v=3'
 
 // Surveyed northbound section. Offset is positive to the rider's right.

@@ -1,8 +1,8 @@
-import { islands, fences } from './surfaces.js?v=7'
+import { islands, fences } from './surfaces.js?v=8'
 import land from './relief.js?v=4'
-import { config } from './settings.js?v=7'
+import { config } from './settings.js?v=8'
 import data from './ankara.js?v=3'
-import { distance, clamp, inside } from './world.js?v=7'
+import { distance, clamp, inside } from './world.js?v=8'
 const base = document.createElement('canvas')
 base.width = 2048
 base.height = 2450

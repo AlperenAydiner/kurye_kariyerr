@@ -44,3 +44,9 @@ export function bikeHit(test, x, y, h) {
     v = -Math.cos(h) * 0.62
   return test(x, y, 0.4) || test(x + u, y + v, 0.36) || test(x - u, y - v, 0.36)
 }
+
+// Only actual steps of a manually driven motorcycle can initiate an incident.
+// Route probes and the steering clearance check must stay side-effect free.
+export function struckWalker(x, y, heading) {
+  return nearby.find((b) => b.radius && bikeHit((u, v, r) => hits(b, u, v, r), x, y, heading))
+}

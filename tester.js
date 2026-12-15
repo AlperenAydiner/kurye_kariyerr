@@ -7,7 +7,7 @@ import {
   cars,
   climates,
   staticKeys,
-} from './settings.js?v=7'
+} from './settings.js?v=8'
 import { $, icon, save } from './ui.js?v=4'
 
 export function tester({ open, close, companies, cameras, key, hasSave, onApply }) {
@@ -72,7 +72,7 @@ export function tester({ open, close, companies, cameras, key, hasSave, onApply 
         [1.25, 'Hassas'],
       ]) +
       select('look', 'Kamera kaydırma', [
-        ['free', 'Her yöne'],
+        ['free', 'Parmak yönünde'],
         ['horizontal', 'Yalnız yatay'],
         ['invert', 'Ters yönde'],
         ['locked', 'Kilitli'],
@@ -82,7 +82,7 @@ export function tester({ open, close, companies, cameras, key, hasSave, onApply 
         [1, 'Normal'],
         [1.55, 'Hızlı'],
       ]) +
-      toggle('center', 'Sürüşte kamerayı ortala') +
+      toggle('center', 'Sürüşte geri ortala (1,6 sn)') +
       toggle('assist', 'Şerit takibi')
     )
   }
@@ -123,7 +123,13 @@ export function tester({ open, close, companies, cameras, key, hasSave, onApply 
       ['Sürüş', 'Şehir', 'Oyun']
         .map(
           (title, i) =>
-            '<button data-tab="' + i + '" aria-pressed="' + (i === tab) + '">' + title + '</button>',
+            '<button data-tab="' +
+            i +
+            '" aria-pressed="' +
+            (i === tab) +
+            '">' +
+            title +
+            '</button>',
         )
         .join('') +
       '</nav>'

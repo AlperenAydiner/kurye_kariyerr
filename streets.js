@@ -1,8 +1,8 @@
-import { landmarks } from './frontage.js?v=7'
-import { config } from './settings.js?v=7'
-import { finish } from './lighting.js?v=7'
+import { landmarks } from './frontage.js?v=8'
+import { config } from './settings.js?v=8'
+import { finish } from './lighting.js?v=8'
 import * as T from './three/three.module.min.js'
-import { Batch, texture } from './geometry.js?v=7'
+import { Batch, texture } from './geometry.js?v=8'
 import data from './ankara.js?v=3'
 
 const photos = new Map()

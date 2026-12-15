@@ -16,9 +16,9 @@ import {
   distance,
   valid,
   route,
-} from './world.js'
-import { draw, cameras, turn } from './art.js'
-import { map, atlasControls } from './map.js'
+} from './world.js?v=3'
+import { draw, cameras, turn } from './art.js?v=3'
+import { map, atlasControls } from './map.js?v=3'
 
 const companies = [
   { name: 'Yemeksepeti', color: '#ec1854', rate: 95, tip: 20, tag: 'YS' },
@@ -46,15 +46,16 @@ const motorDefaults = {
   parkAngle: startAngle,
   velocity: 0,
   lean: 0,
-  worldVersion: 2,
+  worldVersion: 3,
 }
-if (s && !s.worldVersion) {
-  // Old map positions have no geographic equivalent. Restore the job at the new entrance.
+if (s && s.worldVersion !== motorDefaults.worldVersion) {
+  // Rebind saved jobs to the revised building and entrance indices.
   Object.assign(s, motorDefaults)
   const shop = shops[((s.offers - 1) * 7 + 1) % shops.length] || shops[0]
   const home = homes[((s.offers - 1) * 13 + 9) % homes.length] || homes[0]
   s.order.shop = shop.id
   s.order.home = home.id
+  s.order.floor = Math.min(s.order.floor, home.floors - 1)
   const building = ['restaurant', 'pickup', 'leaveShop', 'load'].includes(s.stage) ? shop : home
   s.park = building.curb
   const pos =
@@ -96,7 +97,7 @@ function newOrder() {
   s.order = {
     shop: shop.id,
     home: home.id,
-    floor: 2 + (s.offers % 6),
+    floor: Math.min(home.floors - 1, 2 + (s.offers % Math.max(1, home.floors - 2))),
     door: (s.offers + 1) % 3,
     customer: s.offers % customers.length,
   }
@@ -277,8 +278,8 @@ function atlas() {
     'map',
     'BAHÇELİEVLER',
     `<canvas id="atlas" width="900" height="900"></canvas>
-    <div class="mapControls"><button id="zoomOut" aria-label="Uzaklaştır">−</button><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap katkıcıları · ODbL</a><button id="zoomIn" aria-label="Yakınlaştır">+</button></div>
-    <div class="tip">${icon('route')} Mavi ok sensin. ${points.length ? 'Sarı işaret hedefin.' : ''}</div>
+    <div class="mapControls"><button id="zoomOut" aria-label="Uzaklaştır">−</button><a href="./kaynaklar.html" target="_blank" rel="noopener">ABB · © OpenStreetMap · Overture</a><button id="zoomIn" aria-label="Yakınlaştır">+</button></div>
+    <p id="parcel">Kat ve kapı numaralarını görmek için bir binaya dokun.</p><div class="tip">${icon('route')} Mavi ok sensin. ${points.length ? 'Sarı işaret hedefin.' : ''}</div>
     <p>${$('objective').innerText.replace('\n', ' · ')}</p>${go('close', 'HARİTAYI KAPAT', 'check')}`,
   )
   atlasControls($('atlas'), s, points)

@@ -1,0 +1,20 @@
+# Mahalle verisi
+
+Üretilmiş oyun verisi `public/ankara.js` dosyasında. Oyunun çalışması için ek sunucu, Python veya veri indirme gerekmiyor. Veri lisansları ve kapsamı `public/kaynaklar.html` sayfasında.
+
+## Yeniden üretme
+
+Python 3.12 ve Shapely 2.x kullanıldı. İlk parametre, OpenStreetMap'in 32.819,39.913,32.842,39.936 kutusuna ait XML dosyası. İkinci parametre oyun alanının ilk OSM sürümü. Yol ağı, sınırlar ve başlangıç restoranları bu sürümden geliyor. Bina izleri değişirse betik, uyumsuz eski kimliklerle ilerlememek için durur.
+
+Üçüncü parametre girdi klasörü. Aşağıdaki dosyaları içerir.
+
+- `teo_maks_yapi.json` ve `teo_maks_numarataj.json` Şeffaf Ankara açık harita katmanlarının WGS84 GeoJSON çıktılarıdır. Kutu 32.8206,39.9146,32.8402,39.9341. Yapı alanları `ad` ve `zeminustuk`, kapı alanları `tip` ve `kapino`. Binalar MultiPolygon, kapılar Point biçimindedir.
+- `ovplaces.json` Overture Maps Places 2026-11-18.0 verisinin aynı OSM kutusunda süzülmüş satırlarını içerir. Her satır bir JSON dizisidir. Alan sırası `id, bbox.xmin, bbox.ymin, names.primary, confidence, basic_category, operating_status, addresses[0].freeform, sources[].dataset`. Son alan bir dizidir. Foursquare kayıtları dışarıda tutulur.
+
+```sh
+git show 157b2ca:public/ankara.js > /tmp/base-ankara.js
+python tools/neighborhood.py /tmp/ankara.osm /tmp/base-ankara.js /tmp/inputs
+node tools/check.mjs
+```
+
+Koordinatlar doğuya ve güneye doğru artan metrelerdir. `houses` içinde ilk `municipal` adet kayıt belediyenin bina izleridir. `numbers` dizisi x, y, dış kapı numarası, bina indeksi, cephe kenarı ve numarataj tipi taşır. Negatif indeksler eşleştirilemeyen noktaları belirtir. `fronts` içinde son değer OSM için 1, Overture için 0'dır. Yerleşim, adres ve kat bilgileri gerçek dünya verilerine dayanır. Doku ve vitrin seçimi görsel bir yaklaşımdır.

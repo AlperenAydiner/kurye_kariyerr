@@ -1,8 +1,8 @@
 import * as T from './three/three.module.min.js'
-import { cityScene } from './city.js'
-import { interiors } from './interiors.js'
+import { cityScene } from './city.js?v=3'
+import { interiors } from './interiors.js?v=3'
 import { person, motorcycle, parcel } from './models.js'
-import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js'
+import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js?v=3'
 import { mesh, group, texture } from './geometry.js'
 
 export const cameras = ['Takip', 'Geniş açı', 'Kask']

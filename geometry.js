@@ -1,4 +1,4 @@
-import { bend } from './terrain.js?v=5'
+import { bend } from './terrain.js?v=6'
 import * as T from './three/three.module.min.js'
 const boxGeometry = new T.BoxGeometry()
 const roundGeometry = new T.SphereGeometry(1, 16, 12)

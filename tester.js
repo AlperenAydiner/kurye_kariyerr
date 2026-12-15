@@ -7,7 +7,7 @@ import {
   cars,
   climates,
   staticKeys,
-} from './settings.js?v=5'
+} from './settings.js?v=6'
 import { $, icon, save } from './ui.js?v=4'
 
 export function tester({ open, close, companies, cameras, key, hasSave, onApply }) {
@@ -15,7 +15,13 @@ export function tester({ open, close, companies, cameras, key, hasSave, onApply 
   function summary() {
     $('profile').textContent = bikes[config.bike].name + ' · ' + climates[config.weather]
     $('start').querySelector('span').textContent =
-      config.mode === 'free' ? 'Serbest Sürüş' : hasSave() ? 'Devam Et' : 'Kariyere Başla'
+      config.mode === 'tour'
+        ? '7. Cadde Turu'
+        : config.mode === 'free'
+          ? 'Serbest Sürüş'
+          : hasSave()
+            ? 'Devam Et'
+            : 'Kariyere Başla'
   }
   function select(field, title, choices) {
     return (
@@ -53,6 +59,63 @@ export function tester({ open, close, companies, cameras, key, hasSave, onApply 
     '" ' +
     (draft[k] ? 'checked' : '') +
     '></label>'
+  function controls() {
+    return (
+      select('drive', 'Direksiyon', [
+        ['stick', 'Tek çubuk'],
+        ['arrows', 'Oklar + pedallar'],
+        ['split', 'Çubuk + pedallar'],
+      ]) +
+      select('steering', 'Dönüş hassasiyeti', [
+        [0.72, 'Yumuşak'],
+        [1, 'Dengeli'],
+        [1.25, 'Hassas'],
+      ]) +
+      select('look', 'Kamera kaydırma', [
+        ['free', 'Her yöne'],
+        ['horizontal', 'Yalnız yatay'],
+        ['invert', 'Ters yönde'],
+        ['locked', 'Kilitli'],
+      ]) +
+      select('sensitivity', 'Kaydırma hızı', [
+        [0.55, 'Yavaş'],
+        [1, 'Normal'],
+        [1.55, 'Hızlı'],
+      ]) +
+      toggle('center', 'Sürüşte kamerayı ortala')
+    )
+  }
+  function bindFields() {
+    $('panel')
+      .querySelectorAll('[data-pref]')
+      .forEach((el) => {
+        el.onchange = () => {
+          const k = el.dataset.pref
+          draft[k] =
+            el.type === 'checkbox'
+              ? el.checked
+              : typeof defaults[k] === 'number'
+                ? Number(el.value)
+                : el.value
+        }
+      })
+  }
+  function driving(onApply) {
+    draft = { ...config }
+    open(
+      'controls',
+      'Sürüş kontrolleri',
+      controls() +
+        '<p>Pedalla sürerken önce frene basıp dur. Geri gitmek için freni bırakıp yeniden bas. Yürürken hareket çubuğu otomatik açılır.</p><footer><button id="applyControls">Uygula ve devam et</button></footer>',
+    )
+    bindFields()
+    $('applyControls').onclick = () => {
+      Object.assign(config, draft)
+      save(optionsKey, config)
+      close()
+      onApply()
+    }
+  }
   function show() {
     let html =
       '<nav class="tabs">' +
@@ -86,11 +149,7 @@ export function tester({ open, close, companies, cameras, key, hasSave, onApply 
           .join('') +
         '</div>'
       html += list('camera', 'Kamera', cameras)
-      html += select('steering', 'Direksiyon', [
-        [0.72, 'Yumuşak'],
-        [1, 'Dengeli'],
-        [1.25, 'Hassas'],
-      ])
+      html += controls()
     } else if (tab === 1) {
       html += list('quality', 'Grafik kalitesi', ['Düşük', 'Orta', 'Yüksek', 'Ultra'])
       html += select('weather', 'Hava', Object.entries(climates))
@@ -109,6 +168,7 @@ export function tester({ open, close, companies, cameras, key, hasSave, onApply 
       html += select('mode', 'Mod', [
         ['career', 'Kariyer'],
         ['free', 'Serbest sürüş'],
+        ['tour', '7. Cadde turu'],
       ])
       html += list(
         'location',
@@ -123,7 +183,7 @@ export function tester({ open, close, companies, cameras, key, hasSave, onApply 
       html += toggle('gear', 'Tüm ekipmanları dene')
       html += toggle('delay', 'Sipariş bekleme süresi')
       html +=
-        '<p>Başlangıç ve şirket yeni kariyerde veya serbest sürüşte uygulanır. Serbest sürüş kariyerini etkilemez. Yağmur ve karda siparişler 8–15 saniyede gelir.</p>'
+        '<p>Başlangıç ve şirket yeni kariyerde veya serbest sürüşte uygulanır. Serbest sürüş ve altı duraklı 7. Cadde turu kariyerini etkilemez. Yağmur ve karda siparişler 8–15 saniyede gelir.</p>'
       html += '<button class="danger" id="resetGame">Kariyeri ve ayarları sıfırla</button>'
     }
     html +=
@@ -147,20 +207,7 @@ export function tester({ open, close, companies, cameras, key, hasSave, onApply 
             show()
           }),
       )
-    $('panel')
-      .querySelectorAll('[data-pref]')
-      .forEach(
-        (el) =>
-          (el.onchange = () => {
-            const k = el.dataset.pref
-            draft[k] =
-              el.type === 'checkbox'
-                ? el.checked
-                : typeof defaults[k] === 'number'
-                  ? Number(el.value)
-                  : el.value
-          }),
-      )
+    bindFields()
     $('defaultSettings').onclick = () => {
       draft = { ...defaults }
       show()
@@ -196,5 +243,5 @@ export function tester({ open, close, companies, cameras, key, hasSave, onApply 
     show()
   }
   summary()
-  return summary
+  return { summary, driving }
 }

@@ -1,10 +1,11 @@
-import { quality, skyline } from './lighting.js?v=5'
+import { photo } from './streets.js?v=6'
+import { quality, skyline } from './lighting.js?v=6'
 import * as T from './three/three.module.min.js'
-import { height } from './terrain.js?v=5'
+import { height } from './terrain.js?v=6'
 
 const conditions = {
   clear: [0xe2e4df, 0.002, 0xffedd1, 2.58, 1.54, 0.43],
-  clouds: [0xc5d1db, 0.0034, 0xf2f3ff, 1.1, 1.9, 0.65],
+  clouds: [0xdedfe1, 0.0031, 0xfff7ed, 0.94, 2.43, 0.65],
   rain: [0x8796a6, 0.0081, 0xbacde0, 0.56, 1.54, 0.91],
   snow: [0xe7eff6, 0.009, 0xe7ebff, 0.97, 2.03, 0.85],
   fog: [0xc7d0d2, 0.021, 0xeeeeff, 0.65, 1.78, 0.78],
@@ -63,7 +64,13 @@ function precipitation(scene) {
   }
 }
 export function environment(scene) {
-  const uniforms = { clock: { value: 0 }, clouds: { value: 0.25 }, horizon: { value: new T.Color() } }
+  const uniforms = {
+    blue: { value: photo('acik.webp') },
+    grey: { value: photo('kapali.webp') },
+    clock: { value: 0 },
+    clouds: { value: 0.25 },
+    horizon: { value: new T.Color() },
+  }
   const sky = new T.Mesh(
     new T.SphereGeometry(715, 36, 22),
     new T.ShaderMaterial({
@@ -73,25 +80,22 @@ export function environment(scene) {
       vertexShader:
         'varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: `varying vec3 dir; uniform float clock,clouds; uniform vec3 horizon;
-   float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
-   float noise(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
-   return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
+   uniform sampler2D blue, grey;
    void main(){
     vec3 d=normalize(dir);
-    float sun=max(0.,dot(d,normalize(vec3(.52,.46,-.18))));
-    vec2 p=1.8*d.xz/max(.06,d.y+.105)+vec2(clock*.012,clock*.007);
-    float f=.53*noise(p)+.27*noise(p*2.17)+.13*noise(p*4.51)+.07*noise(p*9.3);
-    float a=smoothstep(.74-.56*clouds,.94-.56*clouds,f);
-    vec3 clear=mix(vec3(.55,.72,.92),vec3(.083,.25,.52),smoothstep(.0,.74,d.y));
-    vec3 c=mix(clear,mix(horizon*.86,vec3(1.),f*(1.3-clouds)),a);
-    c+=pow(sun,16.)*(1.-clouds)*vec3(.68,.43,.24)+pow(sun,620.)*2.*(1.-a);
-    gl_FragColor=vec4(mix(horizon,c,smoothstep(-.04,.21,d.y)),1.);
+    vec2 uv=vec2(atan(d.z,d.x)*.159155+.5+clock*.00048,clamp(asin(max(0.,d.y))*.63662,.005,.995));
+    vec3 fair=texture2D(blue,uv).rgb;
+    vec3 over=texture2D(grey,uv).rgb;
+    vec3 c=mix(fair*1.16,mix(over,vec3(.76,.8,.85),.42),smoothstep(.44,.64,clouds));
+    c=mix(c,horizon,.46*smoothstep(.65,.93,clouds));
+    c*=1.-.46*smoothstep(.7,.93,clouds);
+    gl_FragColor=vec4(mix(horizon,c,smoothstep(-.008,.137,d.y)),1.);
     #include <colorspace_fragment>
    }`,
     }),
   )
   scene.add(sky)
-  const hills = skyline(scene)
+  const buildings = skyline(scene)
   const fill = new T.HemisphereLight(0xe3efff, 0xe7d0b4, 1.85)
   const sun = new T.DirectionalLight(0xffe6bd, 2.11)
   sun.castShadow = !!quality.shadow
@@ -106,7 +110,7 @@ export function environment(scene) {
   return (s, camera, time) => {
     const outside = s.scene === 'city'
     const [fog, density, color, power, light, cloud] = conditions[s.weather] || conditions.clear
-    hills(s, camera)
+    buildings(s, camera, fog, density)
     sky.position.copy(camera.position)
     sky.visible = outside
     uniforms.clock.value = time / 1000

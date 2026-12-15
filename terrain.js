@@ -1,5 +1,5 @@
 import land from './relief.js?v=4'
-import { config } from './settings.js?v=5'
+import { config } from './settings.js?v=6'
 // Bilinear interpolation of the smoothed 40 m grid. Work relative to 880 m.
 export function height(x, z) {
   if (!config.hills) return 0

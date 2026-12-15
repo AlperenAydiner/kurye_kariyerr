@@ -1,4 +1,7 @@
-import { $, icon, modal, go, close, notify, tone, engineSound, save, load, sound } from './ui.js?v=2'
+import { config, optionsKey, weather, climates, bikes, starts, orderDelay } from './settings.js?v=4'
+import { tester } from './tester.js?v=4'
+import { grade } from './terrain.js?v=4'
+import { $, icon, modal, go, close, notify, tone, engineSound, save, load, sound } from './ui.js?v=4'
 import {
   spawn,
   startAngle,
@@ -15,10 +18,11 @@ import {
   exit,
   distance,
   valid,
+  nearest,
   route,
-} from './world.js?v=3'
-import { draw, cameras, turn } from './art.js?v=3'
-import { map, atlasControls } from './map.js?v=3'
+} from './world.js?v=4'
+import { draw, cameras, turn, cameraBearing } from './art.js?v=4'
+import { map, atlasControls } from './map.js?v=4'
 
 const companies = [
   { name: 'Yemeksepeti', color: '#ec1854', rate: 95, tip: 20, tag: 'YS' },
@@ -32,11 +36,6 @@ const equipment = [
   { name: 'Termal çanta', cost: 120, desc: 'Teslimat başına +25 ₺', icon: 'box' },
   { name: 'Spor bot', cost: 185, desc: '%35 daha hızlı yürüme', icon: 'walk' },
   { name: 'İletişimli kask', cost: 290, desc: 'Teslimat başına +45 ₺', icon: 'star' },
-]
-const bikes = [
-  { name: 'Martı 50', speed: 120, cost: 0, level: 1 },
-  { name: 'Şimşek 125', speed: 178, cost: 475, level: 2 },
-  { name: 'Yıldırım 250', speed: 240, cost: 1100, level: 4 },
 ]
 const key = 'kurye-kariyeri-1'
 let s = load(key, null)
@@ -74,8 +73,20 @@ if (s) {
   s.velocity = 0
   s.moving = false
   s.lean = 0
+  if (!valid('city', s.park.x, s.park.y)) {
+    const { x, y } = nearest(s.park)
+    s.park = point(x, y)
+  }
+  if (!valid(s.scene, s.x, s.y) && s.scene === 'city') {
+    const old = nearest(s)
+    s.x = old.x
+    s.y = old.y
+  }
 }
-let companyIndex = s?.company ?? 0
+let companyIndex = config.company
+let free = false
+let career = s
+let nextWeather = 0
 let playing = false,
   auto = false,
   anim = null,
@@ -89,9 +100,27 @@ const flat = () => s.order.floor * 3 - 2 + s.order.door
 const cash = (n) => n.toLocaleString('tr-TR') + ' ₺'
 const chip = (action, label, mark) =>
   `<button data-action="${action}" class="chip">${icon(mark)} ${label}</button>`
-const persist = () => save(key, s)
+const persist = () => {
+  if (!free) {
+    career = s
+    save(key, s)
+  }
+}
+function setWeather() {
+  s.weather = weather(s.weather)
+  nextWeather = elapsed + (70 + Math.random() * 80) * 1000
+}
+function nextOrder() {
+  s.order = null
+  const wait = orderDelay(s.weather)
+  if (!wait) return newOrder()
+  closePanel()
+  s.readyAt = Date.now() + wait * 1000
+  change('wait')
+}
 
 function newOrder() {
+  s.readyAt = 0
   const shop = shops[(s.offers * 7 + 1) % shops.length]
   const home = homes[(s.offers * 13 + 9) % homes.length]
   s.order = {
@@ -107,8 +136,9 @@ function newOrder() {
   refresh()
   offer()
 }
+const equipped = (i) => config.gear || s.gear.includes(i)
 function pay() {
-  return company().rate + company().tip + (s.gear.includes(0) ? 25 : 0) + (s.gear.includes(2) ? 45 : 0)
+  return company().rate + company().tip + (equipped(0) ? 25 : 0) + (equipped(2) ? 45 : 0)
 }
 function offer() {
   const shop = places[s.order.shop],
@@ -132,27 +162,48 @@ function start() {
   $('game').hidden = false
   playing = true
   closePanel()
-  if (!s) {
+  free = config.mode === 'free'
+  s = free ? null : career
+  const fresh = !s
+  if (fresh) {
+    const [, x, y, heading] = starts[config.location]
     s = {
-      company: companyIndex,
+      company: free ? config.company : companyIndex,
       scene: 'city',
-      ...spawn,
       ...motorDefaults,
+      x,
+      y,
+      heading,
+      parkAngle: heading,
       riding: true,
-      park: point(spawn.x, spawn.y),
+      park: point(x, y),
       money: 0,
       count: 0,
       offers: 0,
       gear: [],
-      bike: 0,
       held: false,
       cargo: false,
+      stage: 'free',
+      order: null,
     }
-    newOrder()
-  } else {
+  }
+  s.bike = config.bike
+  s.camera = config.camera
+  s.velocity = 0
+  s.moving = false
+  s.lean = 0
+  auto = false
+  rideBack = false
+  lastLabel = ''
+  previousFrame = ''
+  setWeather()
+  if (fresh && !free) nextOrder()
+  else if (s.stage === 'wait' && (!config.delay || Date.now() >= s.readyAt)) newOrder()
+  else {
     refresh()
     if (s.stage === 'offer') offer()
   }
+  persist()
 }
 function choose() {
   openPanel(
@@ -179,17 +230,21 @@ function garage() {
   const items = [...equipment, ...bikes]
   const rows = items.map((item, i) => {
     const bike = i - equipment.length
-    const owned = bike >= 0 ? s.bike >= bike : s.gear.includes(i)
+    const owned = bike >= 0 || equipped(i)
     const locked = item.level > level()
-    const desc = bike >= 0 ? `${Math.round(item.speed * 0.4)} km/sa` : item.desc
+    const desc = bike >= 0 ? `${item.speed} km/sa` : item.desc
     const status = owned
       ? s.bike === bike
         ? 'Aktif'
-        : 'Alındı'
+        : bike >= 0
+          ? 'Seç'
+          : config.gear && !s.gear.includes(i)
+            ? 'Test'
+            : 'Alındı'
       : locked
         ? 'Sv. ' + item.level
         : cash(item.cost)
-    return `<button class="row" data-buy="${i}" ${owned || locked || item.cost > s.money ? 'disabled' : ''}>
+    return `<button class="row" data-buy="${i}" ${(bike >= 0 ? s.bike === bike : owned || locked || item.cost > s.money || free) ? 'disabled' : ''}>
       ${icon(item.icon || 'bike')}<span><strong>${item.name}</strong><small>${desc}</small></span>
       <b>${status}</b></button>`
   })
@@ -197,7 +252,7 @@ function garage() {
     'shop',
     'GARAJ',
     `<h3>${cash(s.money)} · Seviye ${level()}</h3>
-    <p>${s.count} teslimat · Sonraki seviyeye ${3 - (s.count % 3)} kaldı</p>
+    <p>Test sürümünde tüm motorlar açık. Ekipmanlar kariyerde alınabilir.</p>
     <div class="tip">${icon('shop')} Ekipman</div>${rows.slice(0, 3).join('')}
     <div class="tip">${icon('bike')} Motorlar</div>${rows.slice(3).join('')}`,
   )
@@ -206,15 +261,14 @@ function garage() {
 function buy(index) {
   const item = [...equipment, ...bikes][index]
   const bike = index - equipment.length
-  if (
-    item.cost > s.money ||
-    item.level > level() ||
-    (bike >= 0 ? s.bike >= bike : s.gear.includes(index))
-  )
-    return
-  if (bike >= 0) s.bike = bike
-  else s.gear.push(index)
-  s.money -= item.cost
+  if (bike >= 0) {
+    config.bike = s.bike = bike
+    save(optionsKey, config)
+  } else {
+    if (free || item.cost > s.money || equipped(index)) return
+    s.gear.push(index)
+    s.money -= item.cost
+  }
   tone(1000, 0.2, 0.1)
   persist()
   refresh()
@@ -223,6 +277,7 @@ function buy(index) {
 function openPanel(id, title, html) {
   release()
   panel = id
+  $('panel').classList.toggle('settings', id === 'tester')
   modal(title, html)
 }
 function closePanel() {
@@ -234,7 +289,7 @@ function help() {
   const tips = [
     [
       'walk',
-      'Motorla ilerlemek için kumandayı yukarı it. Sağa ve sola yön ver, yavaşlamak için bırak. Klavyede WASD veya yön tuşlarını kullan.',
+      'Motorla ilerlemek için kumandayı yukarı it. Sağa ve sola yön ver, fren için aşağı çek. Durduktan sonra bırakıp yeniden aşağı çekersen geri gidersin. Yürürken çubuk kameraya göre yön verir. Klavyede WASD veya yön tuşlarını kullan.',
     ],
     [
       'camera',
@@ -251,7 +306,7 @@ function help() {
     ],
     [
       'shop',
-      'Her üç teslimatta seviye atlarsın. Kazancını garajda ekipmana ve daha hızlı motorlara harca.',
+      'Her üç teslimatta seviye atlarsın. Testte motorlar açık. Kazancınla garajdan ekipman alabilirsin.',
     ],
   ]
   openPanel(
@@ -270,7 +325,7 @@ function pause() {
     ${go('close', 'DEVAM ET')}${chip('help', 'Nasıl oynanır?', 'help')}
     ${chip('toggle', sound ? 'Sesi kapat' : 'Sesi aç', sound ? 'volume' : 'mute')}
     ${s.stage === 'offer' ? chip('company', 'Şirket değiştir', 'bike') : ''}
-    ${chip('home', 'Kaydet ve ana menüye dön', 'home')}`,
+    ${chip('home', free ? 'Ana menüye dön' : 'Kaydet ve ana menüye dön', 'home')}`,
   )
 }
 function atlas() {
@@ -278,7 +333,7 @@ function atlas() {
     'map',
     'BAHÇELİEVLER',
     `<canvas id="atlas" width="900" height="900"></canvas>
-    <div class="mapControls"><button id="zoomOut" aria-label="Uzaklaştır">−</button><a href="./kaynaklar.html" target="_blank" rel="noopener">ABB · © OpenStreetMap · Overture</a><button id="zoomIn" aria-label="Yakınlaştır">+</button></div>
+    <div class="mapControls"><button id="zoomOut" aria-label="Uzaklaştır">−</button><a href="./kaynaklar.html" target="_blank" rel="noopener">ABB · © OpenStreetMap · Overture · Copernicus</a><button id="zoomIn" aria-label="Yakınlaştır">+</button></div>
     <p id="parcel">Kat ve kapı numaralarını görmek için bir binaya dokun.</p><div class="tip">${icon('route')} Mavi ok sensin. ${points.length ? 'Sarı işaret hedefin.' : ''}</div>
     <p>${$('objective').innerText.replace('\n', ' · ')}</p>${go('close', 'HARİTAYI KAPAT', 'check')}`,
   )
@@ -290,10 +345,13 @@ function exitPanel() {
 }
 function menu() {
   persist()
+  release()
   playing = false
   $('home').hidden = false
   $('game').hidden = true
-  $('start').querySelector('span').textContent = 'Devam Et'
+  s = career
+  free = false
+  summary()
   closePanel()
 }
 const actions = {
@@ -303,7 +361,7 @@ const actions = {
   map: atlas,
   shop: garage,
   home: menu,
-  skip: newOrder,
+  skip: nextOrder,
   toggle: () => {
     document.querySelector('.utilities [data-action=sound]').click()
     pause()
@@ -313,7 +371,11 @@ const actions = {
     choose()
   },
   hire: () => {
-    if (!playing) return start()
+    if (!playing) {
+      config.company = companyIndex
+      save(optionsKey, config)
+      return start()
+    }
     s.company = companyIndex
     persist()
     offer()
@@ -323,8 +385,18 @@ const actions = {
     change('restaurant')
   },
 }
-if (s) $('start').querySelector('span').textContent = 'Devam Et'
-$('start').onclick = () => (s ? start() : choose())
+const summary = tester({
+  open: openPanel,
+  close: closePanel,
+  companies,
+  cameras,
+  key,
+  hasSave: () => !!career,
+  onApply: () => {
+    companyIndex = config.company
+  },
+})
+$('start').onclick = () => (career || config.mode === 'free' ? start() : choose())
 document.addEventListener('click', (e) => {
   const el = e.target.closest('button')
   if (!el || anim) return
@@ -340,6 +412,16 @@ document.addEventListener('click', (e) => {
 })
 
 function job() {
+  if (s.stage === 'free')
+    return [null, bikes[s.bike].name, climates[s.weather] + ' · Serbest sürüş', 'Test menüsü']
+  if (s.stage === 'wait')
+    return [
+      null,
+      'Sipariş bekleniyor',
+      climates[s.weather] + ' · ' + Math.max(0, Math.ceil((s.readyAt - Date.now()) / 1000)) + ' sn',
+      'Harita',
+    ]
+
   const shop = places[s.order.shop],
     home = places[s.order.home]
   const floor = s.order.floor + '. kat'
@@ -509,6 +591,8 @@ function delivered() {
 }
 function interact() {
   if (panel || anim || !playing) return
+  if (s.stage === 'free' && !rideBack) return menu()
+  if (s.stage === 'wait' && !rideBack) return atlas()
   if (!near) {
     auto = !auto
     if (!auto) s.velocity = 0
@@ -563,13 +647,14 @@ function interact() {
       break
     case 'down':
       change('offer', 'city', places[s.order.home])
-      newOrder()
+      nextOrder()
       break
   }
 }
 function switchCamera() {
   if (!s.riding || panel || anim) return
-  s.camera = (s.camera + 1) % cameras.length
+  config.camera = s.camera = (s.camera + 1) % cameras.length
+  save(optionsKey, config)
   notify(cameras[s.camera] + ' kamerası', 1050)
   persist()
 }
@@ -580,10 +665,12 @@ $('ride').onclick = toggleBike
 const keys = new Set()
 let stick = point(0, 0),
   pointer = null
-let stickHeading = 0,
-  keyHeading = 0
+let steering = 0,
+  braking = false
 function release() {
   keys.clear()
+  steering = 0
+  braking = false
   stick = point(0, 0)
   pointer = null
   $('stick').firstElementChild.style.transform = ''
@@ -598,14 +685,15 @@ function steer(e) {
   const { x, y, width } = $('stick').getBoundingClientRect()
   const dx = e.clientX - x - width / 2,
     dy = e.clientY - y - width / 2
-  const scale = Math.max(width * 0.28, Math.hypot(dx, dy))
-  stick = point(dx / scale, dy / scale)
+  const length = Math.hypot(dx, dy)
+  const raw = clamp((length / width - 0.042) / 0.257, 0, 1)
+  const scale = (raw * (0.48 + 0.52 * raw)) / (length || 1)
+  stick = point(dx * scale, dy * scale)
   $('stick').firstElementChild.style.transform =
     `translate(${stick.x * width * 0.28}px,${stick.y * width * 0.28}px)`
 }
 $('stick').onpointerdown = (e) => {
-  if (anim || panel) return
-  stickHeading = s.heading
+  if (anim || panel || pointer !== null) return
   pointer = e.pointerId
   $('stick').setPointerCapture(pointer)
   steer(e)
@@ -613,9 +701,14 @@ $('stick').onpointerdown = (e) => {
 $('stick').onpointermove = steer
 $('stick').onlostpointercapture = (e) => {
   if (pointer === e.pointerId) {
-    release()
-    refresh()
-    persist()
+    pointer = null
+    braking = false
+    stick = point(0, 0)
+    $('stick').firstElementChild.style.transform = ''
+    if (playing && !panel) {
+      refresh()
+      persist()
+    }
   }
 }
 window.addEventListener('keydown', (e) => {
@@ -625,7 +718,7 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (panel || !playing || anim || e.repeat) return
-  if (keys.size === 0) keyHeading = s.heading
+
   keys.add(e.code)
   if (e.code === 'KeyE' || e.code === 'Space') {
     e.preventDefault()
@@ -653,16 +746,23 @@ let elapsed = 0,
 function move(dt) {
   let dx = stick.x + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
   let dy = stick.y + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp')
-  const manual = Math.hypot(dx, dy) > 0.105
+  if (dy < 0.1) braking = false
+  const strength = Math.min(1, Math.hypot(dx, dy))
+  const manual = strength > 0.045
   if (manual && auto) {
     auto = false
     refresh()
   }
-  const speed = s.riding ? bikes[s.bike].speed / 9 : s.gear.includes(1) ? 4.8 : 3.55
+  const motor = bikes[s.bike]
+  const speed = s.riding ? motor.speed / 3.6 : equipped(1) ? 4.45 : 3.28
+  const incline = s.scene === 'city' ? grade(s.x, s.y, s.heading) : 0
+  const grip = s.weather === 'snow' ? 0.74 : s.weather === 'rain' ? 0.87 : 1
+  const acceleration = s.riding ? motor.accel * grip - 9.81 * incline : 12
+  const approach = (v, target, d) => v + clamp(target - v, -d, d)
   const before = point(s.x, s.y)
   let steer = 0
   if (auto) {
-    s.velocity = Math.min(speed, s.velocity + dt * (s.riding ? 5.7 : 12))
+    s.velocity = Math.min(speed, Math.max(0, s.velocity) + dt * acceleration)
     let budget = s.velocity * dt
     while (points.length && budget > 0) {
       const next = points[0],
@@ -692,29 +792,44 @@ function move(dt) {
       refresh()
       persist()
     }
-  } else if (manual || s.velocity > 0.03) {
-    let heading
+  } else if (manual || Math.abs(s.velocity) > 0.015 || Math.abs(steering) > 0.01) {
+    let heading = s.heading
     if (s.riding) {
-      steer = clamp(dx, -1, 1)
-      const desired = clamp(-dy, -0.23, 1) * speed
-      const amount = dt * (Math.abs(desired) > Math.abs(s.velocity) ? 6.2 : 15)
-      s.velocity += clamp(desired - s.velocity, -amount, amount)
-      s.heading += steer * dt * 2.15
+      const horizontal = clamp((Math.abs(dx) - 0.063) / 0.937, 0, 1) * Math.sign(dx)
+      const request = horizontal * (0.38 + 0.62 * Math.abs(horizontal))
+      steering += (request - steering) * (1 - Math.exp(-dt * (manual ? 11 : 17)))
+      const fraction = Math.abs(s.velocity) / speed
+      const rate = (2.42 - 1.57 * fraction) * config.steering
+      const gas = clamp((-dy - 0.055) / 0.91, 0, 1)
+      if (dy >= 0.1 && s.velocity > 0.25) braking = true
+      const reverse = dy > 0.28 && !braking
+      const desired = reverse ? -Math.min(3.35, dy * 3.6) : gas * speed
+      const brake = dy > 0.1 && s.velocity > 0 ? 14 * grip : manual ? 7.5 : 8.8
+      const delta = desired > s.velocity && s.velocity >= 0 ? acceleration : brake
+      s.velocity = approach(s.velocity, desired, dt * delta)
+      steer = steering * Math.min(1, Math.abs(s.velocity) * 0.55)
+      s.heading += steering * rate * dt * (s.velocity < -0.1 ? -1 : 1)
       heading = s.heading
     } else {
-      s.velocity = manual ? speed : 0
-      heading = Math.atan2(dx, -dy)
-      if (s.scene === 'city') {
-        const pivot = stick.x || stick.y ? stickHeading : keyHeading
-        heading += pivot
+      steering = 0
+      if (manual) {
+        heading = Math.atan2(dx, -dy) + (s.scene === 'city' ? cameraBearing : 0)
+        s.heading += turn(s.heading, heading) * (1 - Math.exp(-dt * 15))
       }
-      s.heading += turn(s.heading, heading) * Math.min(1, dt * 16)
+      s.velocity = approach(s.velocity, manual ? strength * speed : 0, dt * (manual ? 13 : 28))
     }
-    const p = ahead(s, heading, s.velocity * dt)
-    if (valid(s.scene, p.x, p.y)) Object.assign(s, p)
-    else if (valid(s.scene, p.x, s.y)) s.x = p.x
-    else if (valid(s.scene, s.x, p.y)) s.y = p.y
-    else s.velocity = 0
+    // Sweep in small steps so a low-frame-rate device cannot skip a trunk.
+    const steps = Math.max(1, Math.ceil((Math.abs(s.velocity) * dt) / 0.2))
+    for (let i = 0; i < steps; i++) {
+      const p = ahead(s, heading, (s.velocity * dt) / steps)
+      if (valid(s.scene, p.x, p.y)) Object.assign(s, p)
+      else if (!s.riding && valid(s.scene, p.x, s.y)) s.x = p.x
+      else if (!s.riding && valid(s.scene, s.x, p.y)) s.y = p.y
+      else {
+        s.velocity = 0
+        break
+      }
+    }
   }
   const moving = distance(before, s) > 0.0001
   if (!auto && !moving && s.moving) {
@@ -755,7 +870,18 @@ function loop(time) {
         tone(990, 0.14)
         done()
       }
-    } else move(dt / 1000)
+    } else {
+      if (config.weather === 'random' && elapsed >= nextWeather) {
+        setWeather()
+        notify(climates[s.weather])
+        refresh()
+      }
+      if (s.stage === 'wait') {
+        if (Date.now() >= s.readyAt) newOrder()
+        else if (elapsed - lastRefresh > 160) refresh()
+      }
+      if (!panel) move(dt / 1000)
+    }
   }
   engineSound(!panel && s.riding && s.moving && !document.hidden, s.bike)
   $('speed').hidden = !s.riding || s.camera === 2

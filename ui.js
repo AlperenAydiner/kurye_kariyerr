@@ -1,5 +1,6 @@
 export const $ = (id) => document.getElementById(id)
 const paths = {
+  tune: 'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h6m4 0h8M7 4h4v4H7zM13 10h4v4h-4zM9 16h4v4H9z',
   play: 'M5 4.3a1.6 1.6 0 0 1 2.4-1.4l13 7.7a1.6 1.6 0 0 1 0 2.8l-13 7.7A1.6 1.6 0 0 1 5 19.7Z',
   location: 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Zm-5 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
   camera: 'M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',

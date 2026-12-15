@@ -1,36 +1,53 @@
-import { photo, streetDetails, signals } from './streets.js'
+import { photo, streetDetails, signals } from './streets.js?v=4'
 import * as T from './three/three.module.min.js'
 import data from './ankara.js?v=3'
-import { person } from './models.js'
-import { Batch, group, box, sign, texture } from './geometry.js'
-import { places, obstructed, point, distance, bearing, ahead } from './world.js?v=3'
+import { config } from './settings.js?v=4'
+import land from './relief.js?v=4'
+import { height, grade } from './terrain.js?v=4'
+import { landscape, furniture, landmark } from './district.js?v=4'
+import { scenery, infill, streetObstacle } from './world.js?v=4'
+import { Batch, group, box, sign, texture } from './geometry.js?v=4'
+import { places, obstructed, point, distance, bearing, ahead } from './world.js?v=4'
 
 const plaster = [0xffd8a6, 0xfff0d9, 0xf2b89d, 0xe0e2d7, 0xfdcf83, 0xb8d4c8, 0xe8c8ba, 0xfaf3e2]
 const paint = [0xb54528, 0x868c77, 0x98402d, 0x95382b, 0x45475a]
 const bark = 0x474749
 const random = (n) => Math.abs(Math.sin(n * 33.827) * 5382.52) % 1
-function plant(batch, x, z, k, seed) {
-  const w = k * 6.15,
-    h = k * 7.2
-  for (const a of [seed, seed + Math.PI / 2]) {
-    const dx = Math.cos(a) * w * 0.5,
-      dz = Math.sin(a) * w * 0.5
+function plant(batch, x, z, k, h) {
+  // Trim the road-facing half, leaving the trunk on the collision point.
+  const dx = Math.sin(h),
+    dz = -Math.cos(h)
+  for (const a of [h, h + Math.PI / 2]) {
+    const u = 2.6 * k * Math.cos(a),
+      v = 2.6 * k * Math.sin(a)
+    const px = x + dx * 0.33,
+      pz = z + dz * 0.33
+    const l = Math.abs(u * dx + v * dz) > 1 ? 0.66 : 1
     batch.quad(
-      [x - dx, 0, z - dz],
-      [x + dx, 0, z + dz],
-      [x + dx, h, z + dz],
-      [x - dx, h, z - dz],
+      [px - u * l, -0.12, pz - v * l],
+      [px + u * l, -0.12, pz + v * l],
+      [px + u * l, 8.35 * k, pz + v * l],
+      [px - u * l, 8.35 * k, pz - v * l],
       0xffffff,
     )
   }
 }
-function car(batch, x, z, angle, color) {
+function car(batch, x, z, angle, color, model) {
+  const [wx, hy, lz, roof, front, rear] = [
+    [1, 1, 1.08, 1.47, -0.56, 1.04],
+    [0.95, 1.01, 1.09, 1.46, -0.49, 0.99],
+    [0.975, 0.98, 0.963, 1.47, -0.55, 1.53],
+    [1.02, 0.99, 1.105, 1.43, -0.49, 0.88],
+    [0.995, 0.99, 1.1, 1.435, -0.61, 0.9],
+    [1.03, 1.06, 1.04, 1.61, -0.58, 1.65],
+  ][model]
+  const hatch = model === 2 || model === 5
   const c = Math.cos(angle),
     s = Math.sin(angle)
   function part(u, h, v, w, t, d, col) {
-    batch.block(x + c * u + s * v, h, z - s * u + c * v, w, t, d, col, angle)
+    batch.block(...at(u, h, v), w * wx, t * hy, d * lz, col, angle)
   }
-  const at = (u, h, v) => [x + c * u + s * v, h, z - s * u + c * v]
+  const at = (u, h, v) => [x + c * u * wx + s * v * lz, h * hy, z - s * u * wx + c * v * lz]
   // Sloped windscreen and backlight, separate arches, mirrors and lamp clusters.
   function band(a, b, col) {
     const [wa, ya, fa, ra] = a,
@@ -46,12 +63,26 @@ function car(batch, x, z, angle, color) {
   band(base, belt, color)
   band(belt, hood, color)
   part(0, 0.9, 0.02, 1.74, 0.04, 3.9, color)
-  band([0.85, 0.92, -1.25, 1.64], [0.7, 1.48, -0.57, 1.05], 0x263643)
-  part(0, 1.49, 0.24, 1.43, 0.075, 1.7, color)
+  band([0.85, 0.92, -1.25, hatch ? 1.95 : 1.64], [0.7, roof, front, rear], 0x263643)
+  part(0, roof + 0.015, (front + rear) / 2, 1.43, 0.075, rear - front + 0.08, color)
+  part(0, 0.785, -2.098, 1.25, 0.032, 0.036, 0xbac1c8)
+  part(0, 0.77, -2.13, model === 0 ? 0.24 : 0.12, 0.098, 0.045, model === 1 ? 0xa41924 : 0xc6c5c3)
+  if (model === 3) part(0, 0.75, 2.116, 1.44, 0.062, 0.04, 0xbb1113)
+  if (model === 4) part(0, 0.81, 2.08, 1.33, 0.048, 0.07, 0x141823)
+  for (const k of [-1, 1]) {
+    if (model === 5) {
+      part(k * 0.59, 1.72, 0.5, 0.07, 0.09, 2.2, 0x474a4f)
+      part(k * 0.88, 0.36, 0, 0.13, 0.24, 3.78, 0x363639)
+    }
+    if (hatch) part(k * 0.67, 1.04, 1.92, 0.135, 0.34, 0.12, 0xb31a11)
+    if (model === 1) part(k * 0.79, 0.83, 2.06, 0.13, 0.26, 0.11, 0xd61214)
+    for (const j of [-0.04, 1]) part(k * 0.904, 0.815, j, 0.04, 0.042, 0.23, 0x77797c)
+  }
+
   part(0, 0.63, -2.08, 0.94, 0.28, 0.05, 0x1f2429)
   part(0, 0.42, 2.079, 1.68, 0.085, 0.045, 0x303135)
   part(0, 0.63, 2.102, 0.53, 0.13, 0.025, 0xfbf5e6)
-  part(0, 1.41, 1.15, 0.42, 0.052, 0.04, 0xad1216)
+  part(0, roof - 0.07, rear + 0.09, 0.42, 0.052, 0.04, 0xad1216)
   for (const k of [-1, 1]) {
     part(k * 0.79, 1.2, 0.21, 0.084, 0.57, 0.115, 0x22282a)
     part(k * 0.926, 1.025, -0.88, 0.21, 0.124, 0.22, color)
@@ -89,17 +120,7 @@ function car(batch, x, z, angle, color) {
     }
   }
 }
-function addStreetFurniture(batch, x, z, seed, foliage) {
-  if (obstructed(x, z, 1) || places.some((p) => Math.hypot(p.x - x, p.y - z) < 4)) return
-  if (seed % 4) {
-    plant(foliage(x, z), x, z, 0.86 + random(x + z) * 0.46, seed)
-  } else {
-    batch.block(x, 3.4, z, 0.14, 6.8, 0.14, bark)
-    batch.block(x, 6.9, z, 0.62, 0.18, 0.52, 0x383d44)
-    batch.block(x, 6.79, z, 0.52, 0.09, 0.45, 0xffe6a4)
-  }
-}
-function buildRoad(ground, side, decor, road, index, foliage, paving) {
+function buildRoad(ground, side, decor, road, index, tile, paving) {
   const [name, width, mode, line] = road
   for (let i = 1; i < line.length; i++) {
     const [x, z] = line[i - 1],
@@ -111,43 +132,54 @@ function buildRoad(ground, side, decor, road, index, foliage, paving) {
     const ux = dx / length,
       uz = dz / length
     function strip(batch, w, h, col, offset = 0, a = -0.5, b = length + 0.5) {
-      batch.strip(x + ux * a, z + uz * a, x + ux * b, z + uz * b, w, h, col, offset)
+      const count = Math.ceil((b - a) / 5)
+      for (let j = 0; j < count; j++) {
+        const u = a + ((b - a) * j) / count,
+          v = a + ((b - a) * (j + 1)) / count
+        batch.strip(x + ux * u, z + uz * u, x + ux * v, z + uz * v, w, h, col, offset)
+      }
     }
     if (mode === 2) {
       strip(side, width, -0.028, 0xcbb9a4)
       continue
     }
-    strip(paving, width + 5.4, -0.018, 0xd5d1c7)
-    strip(ground, width, 0, 0x64676a, 0, -width * 0.22, length + width * 0.22)
+    // Keep each pavement on its side of the road. Narrow ribbons also follow
+    // the height grid at crests without projecting a wide slab over the asphalt.
+    for (const sign of [-1, 1]) strip(paving, 2.76, -0.044, 0xd5d1c7, sign * (width / 2 + 1.32))
+    const lanes = Math.ceil(width / 4)
+    for (let i = 0; i < lanes; i++) {
+      const offset = width * ((i + 0.5) / lanes - 0.5)
+      strip(ground, width / lanes, 0, 0x64676a, offset, -width * 0.22, length + width * 0.22)
+    }
     if (width < 5) continue
     for (const s of [-1, 1]) {
-      if (length > 9) strip(side, 0.105, 0.018, 0xfff1ce, s * (width / 2 - 0.18), 3, length - 3)
+      if (length > 9) strip(side, 0.105, 0.042, 0xfff1ce, s * (width / 2 - 0.18), 3, length - 3)
       for (let d = 9; d < length - 6; d += 13) {
         const seed = Math.floor(random(x * 3 + z + d + s) * 2001)
-        const off = (width / 2 + 1.12) * s
+
         const px = x + ux * d,
           pz = z + uz * d
-        const b = decor(px, pz)
-        addStreetFurniture(b, px + uz * off, pz - ux * off, seed, foliage)
+
         const carOffset = s * (width / 2 - 0.93)
         const cx = px + uz * carOffset,
           cz = pz - ux * carOffset
         if (
-          (seed % 5 === 1 || seed % 7 === 3) &&
-          width >= 6.4 &&
+          config.traffic &&
+          seed % 8 < config.traffic &&
+          width >= 9 &&
           !places.some((p) => distance(p.curb, point(cx, cz)) < 6)
         )
-          car(
-            b,
+          tile(cx, cz).parked.push([
             cx,
             cz,
             Math.atan2(-ux, -uz),
             [0xf7f2dc, 0xef3821, 0x677383, 0x226293, 0xe8e5dc, 0xffbf08][seed % 6],
-          )
+            config.car < 0 ? Math.floor(seed / 7) % 6 : config.car,
+          ])
       }
     }
     if ((!mode && width > 6) || width > 9 || name.includes('Aşkabat')) {
-      for (let d = 6; d < length - 7; d += 7) strip(side, 0.13, 0.015, 0xffefc5, 0, d, d + 3)
+      for (let d = 6; d < length - 7; d += 7) strip(side, 0.13, 0.043, 0xffefc5, 0, d, d + 3)
     }
     if (length > 12) {
       for (const k of [-1, 1]) {
@@ -270,7 +302,7 @@ function streetSigns() {
   return result
 }
 function addStreetSign(g, p) {
-  g.position.set(p.x, 0, p.y)
+  g.position.set(p.x, height(p.x, p.y), p.y)
   g.rotation.y = p.angle
   box(g, bark, 0, 1.38, 0, 0.09, 2.8, 0.09)
   box(g, 0xf6eee2, 0, 2.61, 0, 2.56, 0.67, 0.09)
@@ -289,77 +321,256 @@ function addStreetSign(g, p) {
   }
 }
 function traffic(parent, mat) {
-  const lanes = data.roads
-    .filter(([, width, mode, line]) => width >= 7 && mode !== 2 && line.length > 3)
-    .map(([, width, mode, line]) => {
-      const parts = []
+  const lanes = []
+  data.roads.forEach(([, width, mode, line], id) => {
+    if (mode === 2 || width < 5.6) return
+    for (const forward of mode === 1 ? [true] : [true, false]) {
+      const route = forward ? line : line.slice().reverse(),
+        parts = []
       let length = 0
-      for (let i = 1; i < line.length; i++) {
-        const a = point(...line[i - 1]),
-          b = point(...line[i])
-        const start = length
-        length += distance(a, b)
-        parts.push({ a, start, end: length, heading: bearing(a, b) })
+      for (let i = 1; i < route.length; i++) {
+        const a = point(...route[i - 1]),
+          b = point(...route[i]),
+          d = distance(a, b)
+        if (!d) continue
+        parts.push({ a, start: length, end: length + d, h: bearing(a, b) })
+        length += d
       }
-      return {
+      if (length < 36) return
+      const xs = route.map((a) => a[0]),
+        ys = route.map((a) => a[1])
+      lanes.push({
         parts,
         length,
-        offset: mode === 1 ? 1.1 : width * 0.21,
-        seed: Math.abs(line[0][0] * 17 + line[0][1] * 11),
-      }
-    })
-    .filter((l) => l.length > 120)
-  const cars = [0xfbb502, 0xbc4322, 0xeae9e0, 0x5a6a76].map((color) => {
-    const batch = new Batch()
-    car(batch, 0, 0, 0, color)
-    return batch.build(parent, mat)
-  })
-  return (s, time) => {
-    let index = 0
-    for (const lane of lanes) {
-      const t = (time * 0.006 + lane.seed) % (lane.length + 111)
-      if (t > lane.length) continue
-      const part = lane.parts.find((part) => part.end >= t)
-      const heading = part.heading
-      const p = ahead(ahead(part.a, heading, t - part.start), heading + Math.PI / 2, lane.offset)
-      if (distance(p, s) > 122) continue
-      const vehicle = cars[index++]
-      vehicle.visible = true
-      vehicle.position.set(p.x, 0, p.y)
-      vehicle.rotation.y = -heading
-      if (index === cars.length) break
+        minX: Math.min(...xs) - 130,
+        maxX: Math.max(...xs) + 130,
+        minY: Math.min(...ys) - 130,
+        maxY: Math.max(...ys) + 130,
+        seed: id * 2 + Number(forward),
+        offset: mode === 1 ? 0.52 : width * 0.18,
+      })
     }
-    for (; index < cars.length; index++) cars[index].visible = false
+  })
+  const pool = Array.from({ length: 6 }, (_, i) => {
+    const batch = new Batch()
+    car(batch, 0, 0, 0, 0xffffff, i)
+    const model = batch.build(parent, mat, true, false)
+    parent.remove(model)
+    const instances = new T.InstancedMesh(model.geometry, mat, 40)
+    instances.frustumCulled = false
+    instances.castShadow = instances.receiveShadow = true
+    parent.add(instances)
+    return instances
+  })
+  const colors = [0xecece7, 0x334456, 0xd3d5d5, 0x862525, 0x52575c, 0xe3e3dd, 0xe7a41d, 0x192330].map(
+    (c) => new T.Color(c),
+  )
+  const obj = new T.Object3D()
+  const movements = new Map()
+  return (s, time) => {
+    for (const car of pool) car.count = 0
+    const candidates = []
+    for (const l of lanes) {
+      if (!config.traffic || s.x < l.minX || s.x > l.maxX || s.y < l.minY || s.y > l.maxY) continue
+      const n = Math.ceil(l.length / [Infinity, 74, 43, 26][config.traffic])
+      const period = l.length + 18
+      const clock = time * (0.006 + 0.003 * random(l.seed)) + random(l.seed + 29) * period
+      for (let i = 0; i < n; i++) {
+        const id = l.seed * 1024 + i
+        const car = movements.get(id)
+        const t =
+          (!car || time - car.time > 500
+            ? clock + (i * period) / n
+            : car.t + car.speed * (time - car.time)) % period
+        movements.delete(id)
+        if (t > l.length) {
+          if (car) movements.set(id, { time, t, speed: 0.008 })
+          continue
+        }
+        const part = l.parts.find((a) => a.end >= t)
+        const h = part.h,
+          p = ahead(ahead(part.a, h, t - part.start), h + Math.PI / 2, l.offset)
+        const range = distance(p, s)
+        if (range > 122 || obstructed(p.x, p.y, 0.91)) continue
+        // Brake when the courier or the parked scooter is ahead in this lane.
+        let speed = 0.006 + 0.003 * random(l.seed)
+        let visible = true
+        for (const q of s.riding ? [s] : [s, s.park]) {
+          const dx = q.x - p.x,
+            dz = q.y - p.y
+          const lateral = Math.abs(dx * Math.cos(h) + dz * Math.sin(h))
+          const forward = dx * Math.sin(h) - dz * Math.cos(h)
+          if (lateral < 1.67 && forward >= 0) speed *= Math.min(1, Math.max(0, (forward - 4.25) / 6))
+          if (lateral < 1.55 && Math.abs(forward) < 3.2) visible = false
+        }
+        movements.set(id, { time, t, speed })
+        if (visible) candidates.push({ p, h, range, id: l.seed * 19 + i })
+      }
+    }
+    const shown = []
+    for (const { p, h, id } of candidates.sort((a, b) => a.range - b.range)) {
+      if (shown.length >= config.traffic * 12) break
+      if (shown.some((v) => distance(p, v) < 4.7)) continue
+      const type = config.car < 0 ? id % 6 : config.car
+      const vehicle = pool[type]
+      obj.position.set(p.x, height(p.x, p.y) + 0.018, p.y)
+      obj.rotation.set(Math.atan(grade(p.x, p.y, h)), -h, 0, 'YXZ')
+      obj.updateMatrix()
+      vehicle.setMatrixAt(vehicle.count, obj.matrix)
+      vehicle.setColorAt(vehicle.count++, colors[Math.floor(random(id) * colors.length)])
+      shown.push(p)
+    }
+    for (const vehicle of pool) {
+      vehicle.visible = !!vehicle.count
+      if (vehicle.count) {
+        vehicle.instanceMatrix.needsUpdate = true
+        vehicle.instanceColor.needsUpdate = true
+      }
+    }
   }
 }
+
 function pedestrians(parent) {
-  const candidates = []
-  for (const [, , mode, line] of data.roads) {
-    if (mode !== 2) continue
+  // Walk along the two sidewalks, keeping clear of storefronts, trunks and crossings.
+  const lanes = []
+  for (const [, width, mode, line] of data.roads) {
+    if (mode !== 2 && width < 5) continue
     for (let i = 1; i < line.length; i++) {
       const a = point(...line[i - 1]),
-        b = point(...line[i])
-      if (distance(a, b) > 11) candidates.push({ a, b })
+        b = point(...line[i]),
+        len = distance(a, b),
+        h = bearing(a, b)
+      if (len < 12) continue
+      for (const k of mode === 2 ? [0] : [-1, 1]) {
+        const p = ahead(a, h + Math.PI / 2, k * (width / 2 + 0.71))
+        for (let j = 3; j < len - 9; j += 24) {
+          const d = Math.min(23, len - j - 3)
+          const first = ahead(p, h, j)
+          const mid = ahead(first, h, d * 0.5)
+          if (obstructed(mid.x, mid.y, 0.4)) continue
+          lanes.push({ first, mid, d, h, seed: lanes.length + 1 })
+        }
+      }
     }
   }
-  const people = [0x2b786c, 0xe49837, 0x3962b6, 0xaa3141, 0x674f95, 0xcea494].map((c) =>
-    person(parent, c),
-  )
+  // One batch for the animated crowd, sharing the same rounded limb geometry.
+  const shape = new T.SphereGeometry(1, 9, 7)
+  const people = new T.InstancedMesh(shape, new T.MeshLambertMaterial(), 48 * 16)
+  people.frustumCulled = false
+  people.castShadow = people.receiveShadow = true
+  parent.add(people)
+  const temp = new T.Object3D(),
+    color = new T.Color()
+  const coats = [0x35485c, 0x764236, 0x2e6055, 0xc1a785, 0xf4e2d0, 0xafa636, 0x182235, 0x753449]
+  let nearby = [],
+    previous = null,
+    density = -1
   return (s, time) => {
-    const nearest = candidates.filter((p) => distance(s, p.a) < 62).slice(0, people.length)
-    people.forEach((person, i) => {
-      const lane = nearest[i]
-      person.root.visible = !!lane
-      if (!lane) return
-      const { a, b } = lane,
-        phase = (time * 0.0014) / distance(a, b) + i * 0.71
-      const f = 1 - Math.abs((phase % 2) - 1)
-      person.root.position.set(a.x + (b.x - a.x) * f, 0, a.y + (b.y - a.y) * f)
-      person.root.rotation.y = Math.atan2(a.x - b.x, a.y - b.y) + (phase % 2 > 1 ? Math.PI : 0)
-      person.stride(time + i * 300, true)
-    })
+    if (!previous || density !== config.crowd || distance(s, previous) > 8) {
+      density = config.crowd
+      previous = point(s.x, s.y)
+      nearby = lanes.filter(
+        (l) => distance(l.mid, s) < 100 && random(l.seed) < [0, 0.27, 0.55, 0.92][config.crowd],
+      )
+    }
+    people.count = 0
+    for (const { first, mid, h, d, seed } of nearby
+      .slice()
+      .sort((a, b) => distance(a.mid, s) - distance(b.mid, s))) {
+      if (people.count >= config.crowd * 16 * 14 || distance(mid, s) > 80) break
+      const phase = ((time * 0.001 * (1.06 + random(seed) * 0.6)) / d + seed * 0.793) % 2
+      const p = ahead(first, h, d * (1 - Math.abs(phase - 1)))
+      if (
+        distance(p, s) < 1.25 ||
+        distance(p, s.park) < 1.25 ||
+        streetObstacle(p.x, p.y, 0.19) ||
+        obstructed(p.x, p.y, 0.22)
+      )
+        continue
+      const a = phase < 1 ? h : h + Math.PI,
+        cs = Math.cos(a),
+        sn = Math.sin(a)
+      const k = 0.9 + random(seed + 12) * 0.17,
+        ground = height(p.x, p.y),
+        step = Math.sin(time * 0.007 + seed)
+      const jacket = coats[seed % 8],
+        trouser = seed % 3 ? 0x283246 : 0x57514c,
+        skin = seed % 2 ? 0xd6a381 : 0xbd805e
+      function part(x, y, z, w, l, r, col, tilt = 0) {
+        temp.position.set(p.x + k * (cs * x - sn * z), ground + y * k, p.y + k * (cs * z + sn * x))
+        temp.rotation.set(tilt, -a, 0, 'YXZ')
+        temp.scale.set(w * k, l * k, r * k)
+        temp.updateMatrix()
+        people.setMatrixAt(people.count, temp.matrix)
+        people.setColorAt(people.count++, color.set(col))
+      }
+      part(0, 1.17, 0, 0.246, 0.4, 0.15, jacket)
+      part(0, 1.61, 0, 0.136, 0.18, 0.135, skin)
+      part(0, 1.71, 0.018, 0.145, 0.105, 0.145, 0x2b211c)
+      if (seed % 4 === 0) part(0, 1.31, 0.165, 0.185, 0.232, 0.086, 0x353c40)
+      for (const side of [-1, 1]) {
+        const f = step * side
+        part(side * 0.109, 0.48, f * 0.15, 0.093, 0.45, 0.096, trouser, -0.36 * f)
+        part(
+          side * 0.109,
+          0.076 + Math.max(0, f) * 0.06,
+          f * 0.295 - 0.04,
+          0.095,
+          0.073,
+          0.156,
+          0x211f26,
+        )
+        part(side * 0.241, 1.164, -f * 0.1, 0.074, 0.305, 0.076, jacket, 0.35 * f)
+        part(side * 0.244, 0.875, -f * 0.195, 0.06, 0.085, 0.062, skin)
+      }
+    }
+    people.visible = !!people.count
+    people.instanceMatrix.needsUpdate = true
+    if (people.instanceColor) people.instanceColor.needsUpdate = true
   }
 }
+
+function outskirts(city, facade, mat) {
+  const tiles = new Map()
+  for (const [id, ring] of land.perimeter.entries()) {
+    const [x, z] = ring[0],
+      key = Math.floor(x / 175) + Math.floor(z / 175) * 100
+    if (!tiles.has(key)) tiles.set(key, { x, z, ringList: [] })
+    tiles.get(key).ringList.push([ring, id])
+  }
+  return (s) => {
+    for (const t of tiles.values()) {
+      const near = Math.hypot(s.x - t.x, s.y - t.z) < 490
+      if (near && !t.root) {
+        t.root = group(city)
+        const b = new Batch(),
+          tops = new Batch()
+        for (const [ring, id] of t.ringList) {
+          const floors = 3 + (id % 4),
+            h = floors * 3.18
+          tops.polygon(ring, h, 0x87756a)
+          for (let i = 0; i < ring.length; i++) {
+            const [x, z] = ring[i],
+              [u, v] = ring[(i + 1) % ring.length]
+            b.quad(
+              [u, -1, v],
+              [x, -1, z],
+              [x, h, z],
+              [u, h, v],
+              plaster[id % 8],
+              Math.max(1, Math.round(Math.hypot(x - u, z - v) / 3)) / 4,
+              floors / 4,
+            )
+          }
+        }
+        b.build(t.root, facade, false)
+        tops.build(t.root, mat, false)
+      }
+      if (t.root) t.root.visible = near
+    }
+  }
+}
+
 export function cityScene(parent) {
   const city = group(parent)
   const ground = new Batch(),
@@ -369,11 +580,18 @@ export function cityScene(parent) {
   function tile(x, z) {
     const id = Math.floor(x / 90) + 500 + 1000 * Math.floor(z / 90)
     if (!tiles.has(id))
-      tiles.set(id, { detail: new Batch(), foliage: new Batch(), houses: [], stops: [] })
+      tiles.set(id, {
+        detail: new Batch(),
+        foliage: new Batch(),
+        houses: [],
+        stops: [],
+        items: [],
+        parked: [],
+      })
     return tiles.get(id)
   }
   const detail = (x, z) => tile(x, z).detail
-  const foliage = (x, z) => tile(x, z).foliage
+
   const trees = new T.MeshBasicMaterial({
     map: photo('cinar.webp'),
     side: T.DoubleSide,
@@ -383,11 +601,16 @@ export function cityScene(parent) {
   const paintFronts = streetDetails()
   const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   const facade = new T.MeshLambertMaterial({ map: photo('pencere.webp'), vertexColors: true })
-  const terrain = box(city, 0xb3ada0, 800, -0.18, 200, 4000, 0.21, 4000)
-  terrain.castShadow = false
-  for (const [ring] of data.parks) side.polygon(ring, -0.05, 0x91b749)
-  for (const [x, z] of data.trees) plant(foliage(x, z), x, z, 1, x)
-  data.roads.forEach((road, index) => buildRoad(ground, side, detail, road, index, foliage, paving))
+  if (config.trees) {
+    const grove = new Batch()
+    for (const [x, z] of land.grove) plant(grove, x, z, 0.84 + random(x) * 0.8, random(z) * Math.PI)
+    grove.build(city, trees, false)
+  }
+  const showGround = landscape(city),
+    outer = outskirts(city, facade, mat)
+  if (config.landmark) landmark(city, mat)
+  for (const p of scenery) tile(p.x, p.y).items.push(p)
+  data.roads.forEach((road, index) => buildRoad(ground, side, detail, road, index, tile, paving))
   signals(detail, side)
   for (const stop of data.stops) tile(stop[0], stop[1]).stops.push(stop)
   const pavers = texture(256, 256, (g) => {
@@ -407,7 +630,7 @@ export function cityScene(parent) {
     new T.MeshLambertMaterial({ map: pavers, side: T.DoubleSide, vertexColors: true }),
     false,
   )
-  data.houses.forEach(([ring, levels, kind], id) => {
+  ;[...data.houses, ...infill].forEach(([ring, levels, kind], id) => {
     tile(...ring[0]).houses.push([ring, levels, kind, id])
   })
   const roadTex = texture(256, 256, (g) => {
@@ -420,11 +643,8 @@ export function cityScene(parent) {
   })
   roadTex.wrapS = roadTex.wrapT = T.RepeatWrapping
   ground.uv = ground.pos.flatMap((v, i) => (i % 3 === 1 ? [] : [v / 5]))
-  ground.build(
-    city,
-    new T.MeshLambertMaterial({ map: roadTex, vertexColors: true, side: T.DoubleSide }),
-    false,
-  )
+  const roadMat = new T.MeshLambertMaterial({ map: roadTex, vertexColors: true, side: T.DoubleSide })
+  ground.build(city, roadMat, false)
   side.build(city, mat, false)
   const sectors = []
   for (const [id, t] of tiles) {
@@ -440,6 +660,13 @@ export function cityScene(parent) {
   return {
     city,
     update(s, time) {
+      showGround(s)
+      outer(s)
+      const snowy = s.weather === 'snow'
+      trees.color.set(snowy ? 0xe3ecfe : 0xddddce)
+      roadMat.color.set(snowy ? 0xffffff : s.weather === 'rain' ? 0x9bb1c7 : 0xffffff)
+      roadMat.emissive.set(snowy ? 0x838b94 : 0)
+      mat.emissive.set(snowy ? 0x252933 : 0)
       crowd(s, time)
       drive(s, time)
       for (const sector of sectors) {
@@ -447,6 +674,8 @@ export function cityScene(parent) {
         const range = Math.hypot(x - s.x, z - s.y)
         root.visible = range < 198
         if (root.visible && t.detail) {
+          for (const p of t.items) furniture(t.detail, t.foliage, plant, p)
+          for (const args of t.parked) car(t.detail, ...args)
           t.detail.build(root, mat)
           t.foliage.build(root, trees)
           sector.ids = t.houses.map((h) => h[3])

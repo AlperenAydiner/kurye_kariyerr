@@ -1,5 +1,7 @@
+import land from './relief.js?v=4'
+import { config } from './settings.js?v=4'
 import data from './ankara.js?v=3'
-import { distance, clamp, inside } from './world.js?v=3'
+import { distance, clamp, inside } from './world.js?v=4'
 const base = document.createElement('canvas')
 base.width = 2048
 base.height = 2450
@@ -28,6 +30,18 @@ function basemap(ctx, center, k) {
     ctx.fillStyle = color
     ctx.fill()
   }
+  for (const ring of land.wood) area(ring, '#8fbf80')
+  if (config.infill) for (const ring of land.infill) area(ring, '#c5bcb0')
+  if (config.landmark)
+    area(
+      [
+        [1542, 0],
+        [1579, 45],
+        [1539, 79],
+        [1500, 33],
+      ],
+      '#967046',
+    )
   for (const [poly] of data.parks) area(poly, '#8fbf80')
   for (const [name, w, mode, line] of data.roads) {
     ctx.beginPath()
@@ -98,6 +112,7 @@ export function map(canvas, s, points, full = false) {
       c.strokeText(text, u, v)
       c.fillText(text, u, v)
     }
+    if (config.landmark) label('Anıtkabir', 1540, 40, 30)
     if (focus.scale >= 8) {
       for (const [x, y, no] of data.numbers) label(no, x, y, 30, x + ',' + y, '#0b4483')
       for (const p of parcels) if (p.name) label(p.name, p.x, p.y, 26)

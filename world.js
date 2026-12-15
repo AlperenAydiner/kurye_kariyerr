@@ -1,3 +1,5 @@
+import { config } from './settings.js?v=4'
+import land from './relief.js?v=4'
 import data from './ankara.js?v=3'
 
 export const point = (x, y) => ({ x, y })
@@ -41,7 +43,10 @@ export const homes = data.homes.map(entrance)
 // Index footprints in metre-based tiles for collision and camera checks.
 const grid = new Map()
 const tile = (x, y) => Math.floor(x / 32) + Math.floor(y / 32) * 1000
-for (const [ring] of data.houses) {
+export const infill = config.infill
+  ? land.infill.map((ring, i) => [ring, 3 + (i % 3), 'apartments', ''])
+  : []
+for (const [ring] of [...data.houses, ...infill]) {
   const xs = ring.map((v) => v[0]),
     ys = ring.map((v) => v[1])
   for (let x = Math.min(...xs) - 1; x <= Math.max(...xs) + 33; x += 32)
@@ -69,8 +74,75 @@ export function inside(x, y, ring, buffer = 0) {
 export function obstructed(x, y, radius = 0.32) {
   return grid.get(tile(x, y))?.some((r) => inside(x, y, r, radius)) || false
 }
+export const scenery = []
+const streetGrid = new Map()
+export function streetObstacle(x, y, radius = 0.32) {
+  return (
+    streetGrid
+      .get(tile(x, y))
+      ?.some((p) => (x - p.x) ** 2 + (y - p.y) ** 2 < (p.radius + radius) ** 2) || false
+  )
+}
+const noise = (n) => Math.abs(Math.sin(n * 127.31) * 43277.32) % 1
+function streetItem(kind, x, y, h, seed) {
+  const radius = kind === 'cart' ? 1 : kind === 'tree' ? 0.24 : 0.12
+  if (obstructed(x, y, radius + 0.35) || streetObstacle(x, y, 3)) return
+  if (places.some((p) => distance(p, { x, y }) + distance(p.curb, { x, y }) < distance(p, p.curb) + 3))
+    return
+  if (data.stops.some(([u, v]) => Math.hypot(u - x, v - y) < 3.5)) return
+  const item = { x, y, h, kind, radius, seed }
+  scenery.push(item)
+  for (let i = Math.floor((x - 5) / 32); i <= Math.floor((x + 5) / 32); i++) {
+    for (let j = Math.floor((y - 5) / 32); j <= Math.floor((y + 5) / 32); j++) {
+      const key = i + 1000 * j
+      if (!streetGrid.has(key)) streetGrid.set(key, [])
+      streetGrid.get(key).push(item)
+    }
+  }
+}
+const roadSegments = []
+for (const [, w, mode, line] of data.roads) {
+  if (mode === 2) continue
+  for (let i = 1; i < line.length; i++) {
+    const a = point(...line[i - 1]),
+      b = point(...line[i]),
+      len = distance(a, b)
+    if (len > 0.2) roadSegments.push({ a, b, w, len, h: bearing(a, b) })
+  }
+}
+for (const { a, b, w, len, h } of roadSegments) {
+  if (w < 5) continue
+  for (const k of [-1, 1])
+    for (let d = 8 + noise(a.x * k) * 5; d < len - 5; d += 11 + noise(d) * 6) {
+      const seed = Math.floor(noise(a.y * k + d) * 99999)
+      const kind =
+        config.stalls && w > 6 && (seed % 30 === 1 || seed === 16261)
+          ? 'cart'
+          : seed % 5 === 0
+            ? 'lamp'
+            : 'tree'
+      if (kind === 'tree' && !config.trees) continue
+      const facing = h + (k * Math.PI) / 2
+      const p = ahead(ahead(a, h, d), facing, w / 2 + (kind === 'cart' ? 2.15 : 1.58))
+      if (
+        roadSegments.some(({ a, b, w, len }) => {
+          const t = clamp(((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (len * len), 0, 1)
+          return (
+            (p.x - a.x - (b.x - a.x) * t) ** 2 + (p.y - a.y - (b.y - a.y) * t) ** 2 <
+            (w / 2 + 1.03) ** 2
+          )
+        })
+      )
+        continue
+      streetItem(kind, p.x, p.y, facing, seed)
+    }
+}
+if (config.trees)
+  for (const [x, y] of [...data.trees, ...land.parkTrees]) streetItem('tree', x, y, 0, 7)
+
 export function valid(scene, x, y) {
-  if (scene === 'city') return data.boundary.some((b) => inside(x, y, b, 100)) && !obstructed(x, y)
+  if (scene === 'city')
+    return data.boundary.some((b) => inside(x, y, b, 100)) && !obstructed(x, y) && !streetObstacle(x, y)
   if (Math.abs(x) > 4.65 || Math.abs(y) > 3.65) return false
   if (scene === 'shop')
     return y >= -1.68 && !(Math.abs(x) > 1.7 && Math.abs(x) < 4.36 && Math.abs(y - 0.9) < 1.32)

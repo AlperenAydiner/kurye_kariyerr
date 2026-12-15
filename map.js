@@ -1,5 +1,5 @@
-import data from './ankara.js'
-import { distance, clamp } from './world.js'
+import data from './ankara.js?v=3'
+import { distance, clamp, inside } from './world.js?v=3'
 const base = document.createElement('canvas')
 base.width = 2048
 base.height = 2450
@@ -10,29 +10,58 @@ ctx.lineCap = 'round'
 ctx.lineJoin = 'round'
 ctx.fillStyle = '#dbd5bf'
 ctx.fillRect(-200, -1200, 2300, 2600)
-function area(points, color) {
-  ctx.beginPath()
-  for (const [x, y] of points) ctx.lineTo(x, y)
-  ctx.fillStyle = color
-  ctx.fill()
+const parcels = data.houses.map(([ring, levels, kind, name], id) => {
+  const xs = ring.map((p) => p[0]),
+    ys = ring.map((p) => p[1])
+  const minX = Math.min(...xs),
+    minY = Math.min(...ys),
+    maxX = Math.max(...xs),
+    maxY = Math.max(...ys)
+  return { id, ring, levels, name, minX, minY, maxX, maxY, x: (minX + maxX) / 2, y: (minY + maxY) / 2 }
+})
+function basemap(ctx, center, k) {
+  const half = 450 / k
+  function area(points, color) {
+    ctx.beginPath()
+    for (const [x, y] of points) ctx.lineTo(x, y)
+    ctx.closePath()
+    ctx.fillStyle = color
+    ctx.fill()
+  }
+  for (const [poly] of data.parks) area(poly, '#8fbf80')
+  for (const [name, w, mode, line] of data.roads) {
+    ctx.beginPath()
+    for (const [x, y] of line) ctx.lineTo(x, y)
+    ctx.lineWidth = w + 1
+    ctx.strokeStyle = mode === 2 ? '#fff2cf' : w >= 7 ? '#e9ad72' : '#fffaf1'
+    ctx.stroke()
+  }
+  for (const p of parcels) {
+    if (
+      center &&
+      (p.maxX < center.x - half ||
+        p.minX > center.x + half ||
+        p.maxY < center.y - half ||
+        p.minY > center.y + half)
+    )
+      continue
+    area(p.ring, center?.selected === p.id ? '#efab67' : '#b6aba0')
+    if (center) {
+      ctx.strokeStyle = '#8f8176'
+      ctx.lineWidth = 1.6 / k
+      ctx.stroke()
+    }
+  }
+  for (const ring of data.boundary) {
+    ctx.beginPath()
+    for (const [x, y] of ring) ctx.lineTo(x, y)
+    ctx.setLineDash([7, 6])
+    ctx.strokeStyle = '#9e8067'
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+  }
 }
-for (const [poly] of data.parks) area(poly, '#86b978')
-for (const [poly] of data.houses) area(poly, '#b4a797')
-for (const [name, w, mode, line] of data.roads) {
-  ctx.beginPath()
-  for (const [x, y] of line) ctx.lineTo(x, y)
-  ctx.lineWidth = w + 1
-  ctx.strokeStyle = mode === 2 ? '#fff2cf' : w >= 7 ? '#e69853' : '#fffaf1'
-  ctx.stroke()
-}
-for (const ring of data.boundary) {
-  ctx.beginPath()
-  for (const [x, y] of ring) ctx.lineTo(x, y)
-  ctx.setLineDash([7, 6])
-  ctx.strokeStyle = '#9e8067'
-  ctx.lineWidth = 1.5
-  ctx.stroke()
-}
+basemap(ctx, null, 1.1)
 const focus = { x: 870, y: 185, scale: 1 }
 export function map(canvas, s, points, full = false) {
   const c = canvas.getContext('2d'),
@@ -42,26 +71,40 @@ export function map(canvas, s, points, full = false) {
   const pos = (x, y) => [size / 2 + (x - center.x) * k, size / 2 + (y - center.y) * k]
   c.fillStyle = '#dbd5bf'
   c.fillRect(0, 0, size, size)
-  c.drawImage(base, ...pos(-125 / 1.1, -1000), (base.width * k) / 1.1, (base.height * k) / 1.1)
+  if (full && focus.scale >= 4) {
+    c.save()
+    c.translate(...pos(0, 0))
+    c.scale(k, k)
+    c.lineJoin = c.lineCap = 'round'
+    basemap(c, center, k)
+    c.restore()
+  } else c.drawImage(base, ...pos(-125 / 1.1, -1000), (base.width * k) / 1.1, (base.height * k) / 1.1)
   if (full) {
     const occupied = [],
       shown = new Set()
-    function label(text, x, y, size = 26) {
+    function label(text, x, y, size = 26, key = text, ink = '#292e43') {
       const [u, v] = pos(x, y)
-      if (shown.has(text) || v < 20 || v > canvas.height - 10) return
+      if (shown.has(key) || u < 0 || u > canvas.width || v < 20 || v > canvas.height - 10) return
       c.font = size + 'px Barlow'
       const half = c.measureText(text).width / 2 + 8
       if (u < half || u > canvas.width - half) return
       if (occupied.some(([a, b, w]) => Math.abs(u - a) < half + w && Math.abs(v - b) < size + 4)) return
-      shown.add(text)
+      shown.add(key)
       occupied.push([u, v, half])
       c.textAlign = 'center'
       c.lineWidth = 6
       c.strokeStyle = '#fffbe6'
-      c.fillStyle = '#292e43'
+      c.fillStyle = ink
       c.strokeText(text, u, v)
       c.fillText(text, u, v)
     }
+    if (focus.scale >= 8) {
+      for (const [x, y, no] of data.numbers) label(no, x, y, 30, x + ',' + y, '#0b4483')
+      for (const p of parcels) if (p.name) label(p.name, p.x, p.y, 26)
+    }
+    if (focus.scale >= 4)
+      for (const [x, y, , name, ref] of data.stops)
+        label('▣ ' + (name || ref), x, y, 24, ref || name, '#105b89')
     label('Aşkabat Cd. (7. Cadde)', 546, 485, 26)
     label('Azerbaycan Cd.', 530, -310, 26)
     if (focus.scale < 2) {
@@ -73,11 +116,18 @@ export function map(canvas, s, points, full = false) {
       if (
         !name ||
         (w < 7 && focus.scale < 2) ||
-        name.startsWith('Aşkabat') ||
-        name.startsWith('Azerbaycan')
+        (focus.scale < 4 && (name.startsWith('Aşkabat') || name.startsWith('Azerbaycan')))
       )
         continue
-      label(name, ...line[Math.floor(line.length / 2)], w >= 7 ? 27 : 23)
+      if (focus.scale < 4) label(name, ...line[Math.floor(line.length / 2)], w >= 7 ? 27 : 23)
+      else
+        for (let i = 1; i < line.length; i++) {
+          const [x, y] = line[i - 1],
+            [xx, yy] = line[i]
+          const n = Math.ceil((Math.hypot(xx - x, yy - y) * k) / 260)
+          for (let j = 0; j < n; j++)
+            label(name, x + ((xx - x) * (j + 0.5)) / n, y + ((yy - y) * (j + 0.5)) / n, 25)
+        }
     }
     if (focus.scale >= 3) for (const [p, n] of data.labels) label(n, ...p, 22)
   }
@@ -122,12 +172,12 @@ export function map(canvas, s, points, full = false) {
   c.restore()
 }
 export function atlasControls(canvas, s, points) {
-  Object.assign(focus, { x: s.x, y: s.y, scale: 2 })
-  let drag
+  Object.assign(focus, { x: s.x, y: s.y, scale: 2, selected: -1 })
+  let drag, start
   const render = () => map(canvas, s, points, true)
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId)
-    drag = { x: e.clientX, y: e.clientY }
+    start = drag = { x: e.clientX, y: e.clientY }
   }
   canvas.onpointermove = (e) => {
     if (!drag) return
@@ -137,13 +187,42 @@ export function atlasControls(canvas, s, points) {
     drag = { x: e.clientX, y: e.clientY }
     render()
   }
+  canvas.onpointerup = (e) => {
+    if (!start || Math.hypot(start.x - e.clientX, start.y - e.clientY) > 7) return
+    const rect = canvas.getBoundingClientRect()
+    const x = focus.x + (((e.clientX - rect.left) / rect.width - 0.5) * 2090) / focus.scale
+    const y = focus.y + (((e.clientY - rect.top) / rect.height - 0.5) * 2090) / focus.scale
+    const p = parcels.find(
+      (p) => x >= p.minX && x <= p.maxX && y >= p.minY && y <= p.maxY && inside(x, y, p.ring),
+    )
+    const info = document.getElementById('parcel')
+    if (!p) {
+      focus.selected = -1
+      info.textContent = 'Bina bilgisi için haritadaki bir binaya dokun.'
+    } else {
+      focus.selected = p.id
+      const numbers = data.numbers.filter((n) => n[3] === p.id).map((n) => n[2])
+      const stores = [...data.shops, ...data.fronts].filter((a) => a[2] === p.id).map((a) => a[0])
+      info.textContent =
+        [
+          p.name,
+          p.levels ? p.levels + ' kat' : '',
+          numbers.length ? 'Kapı no. ' + numbers.join(', ') : '',
+          ...stores,
+        ]
+          .filter(Boolean)
+          .join(' · ') || 'Bina bilgisi bulunamadı.'
+      if (focus.scale < 8) Object.assign(focus, { x: p.x, y: p.y, scale: 8 })
+    }
+    render()
+  }
   canvas.onlostpointercapture = () => (drag = null)
   document.getElementById('zoomIn').onclick = () => {
     if (focus.scale === 1) {
       focus.x = s.x
       focus.y = s.y
     }
-    focus.scale = Math.min(10, focus.scale * 2)
+    focus.scale = Math.min(64, focus.scale * 2)
     render()
   }
   document.getElementById('zoomOut').onclick = () => {

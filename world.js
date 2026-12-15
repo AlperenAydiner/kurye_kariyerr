@@ -1,4 +1,4 @@
-import data from './ankara.js'
+import data from './ankara.js?v=3'
 
 export const point = (x, y) => ({ x, y })
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -12,7 +12,7 @@ export const exit = point(0, 3.25),
   lift = point(0, -2.5)
 export const doors = [-3, 0, 3].map((x) => point(x, -2.55))
 export const places = []
-function entrance([name, food, building, edge, road, [wall, street]]) {
+function entrance([name, food, building, edge, road, [wall, street], number]) {
   const a = point(...wall),
     b = point(...street)
   const angle = bearing(a, b)
@@ -26,7 +26,9 @@ function entrance([name, food, building, edge, road, [wall, street]]) {
     angle,
     wall: a,
     street: b,
-    address: data.roads[road][0],
+    number,
+    floors: data.houses[building][1],
+    address: data.roads[road][0] + (number && !food && !name.startsWith('No.') ? ' No. ' + number : ''),
     curb: ahead(b, angle, -width * 0.32),
     ...ahead(a, angle, 1.25),
   }

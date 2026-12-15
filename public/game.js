@@ -1,5 +1,10 @@
 import { $, icon, modal, go, close, notify, tone, engineSound, save, load, sound } from './ui.js'
 import {
+  spawn,
+  startAngle,
+  ahead,
+  bearing,
+  clamp,
   places,
   shops,
   homes,
@@ -12,7 +17,8 @@ import {
   valid,
   route,
 } from './world.js'
-import { draw, map } from './art.js'
+import { draw, cameras, turn } from './art.js'
+import { map, atlasControls } from './map.js'
 
 const companies = [
   { name: 'Yemeksepeti', color: '#ec1854', rate: 95, tip: 20, tag: 'YS' },
@@ -34,6 +40,40 @@ const bikes = [
 ]
 const key = 'kurye-kariyeri-1'
 let s = load(key, null)
+const motorDefaults = {
+  camera: 0,
+  heading: startAngle,
+  parkAngle: startAngle,
+  velocity: 0,
+  lean: 0,
+  worldVersion: 2,
+}
+if (s && !s.worldVersion) {
+  // Old map positions have no geographic equivalent. Restore the job at the new entrance.
+  Object.assign(s, motorDefaults)
+  const shop = shops[((s.offers - 1) * 7 + 1) % shops.length] || shops[0]
+  const home = homes[((s.offers - 1) * 13 + 9) % homes.length] || homes[0]
+  s.order.shop = shop.id
+  s.order.home = home.id
+  const building = ['restaurant', 'pickup', 'leaveShop', 'load'].includes(s.stage) ? shop : home
+  s.park = building.curb
+  const pos =
+    s.scene !== 'city'
+      ? exit
+      : s.stage === 'restaurant' || s.stage === 'offer'
+        ? spawn
+        : s.riding
+          ? s.park
+          : building
+  Object.assign(s, point(pos.x, pos.y))
+  if (s.stage === 'restaurant' || s.stage === 'offer') s.park = spawn
+  if (s.riding) s.held = false
+}
+if (s) {
+  s.velocity = 0
+  s.moving = false
+  s.lean = 0
+}
 let companyIndex = s?.company ?? 0
 let playing = false,
   auto = false,
@@ -45,12 +85,6 @@ const level = () => 1 + Math.floor(s.count / 3)
 const company = () => companies[s.company]
 const customer = () => customers[s.order.customer]
 const flat = () => s.order.floor * 3 - 2 + s.order.door
-const place = () =>
-  places[
-    s.stage === 'pickup' || s.stage === 'leaveShop' || s.stage === 'restaurant'
-      ? s.order.shop
-      : s.order.home
-  ]
 const cash = (n) => n.toLocaleString('tr-TR') + ' ₺'
 const chip = (action, label, mark) =>
   `<button data-action="${action}" class="chip">${icon(mark)} ${label}</button>`
@@ -58,7 +92,7 @@ const persist = () => save(key, s)
 
 function newOrder() {
   const shop = shops[(s.offers * 7 + 1) % shops.length]
-  const home = homes[(s.offers * 5 + 3) % homes.length]
+  const home = homes[(s.offers * 13 + 9) % homes.length]
   s.order = {
     shop: shop.id,
     home: home.id,
@@ -101,11 +135,10 @@ function start() {
     s = {
       company: companyIndex,
       scene: 'city',
-      x: 320,
-      y: 288,
+      ...spawn,
+      ...motorDefaults,
       riding: true,
-      facing: 1,
-      park: point(320, 288),
+      park: point(spawn.x, spawn.y),
       money: 0,
       count: 0,
       offers: 0,
@@ -198,7 +231,14 @@ function closePanel() {
 function help() {
   previous = panel
   const tips = [
-    ['walk', 'Sol alttaki kumandayla yürü veya sür. Klavyede WASD ya da yön tuşlarını kullan.'],
+    [
+      'walk',
+      'Motorla ilerlemek için kumandayı yukarı it. Sağa ve sola yön ver, yavaşlamak için bırak. Klavyede WASD veya yön tuşlarını kullan.',
+    ],
+    [
+      'camera',
+      'Kamera düğmesi veya C tuşuyla takip, geniş açı ve kask arasında geçiş yap. Etrafına bakmak için görüntüyü sürükle.',
+    ],
     [
       'route',
       'Mavi yolu takip et veya “Rotayı izle”ye dokun. Hedefe varınca sağdaki düğmeyle işlem yap. Klavyede E tuşunu kullanabilirsin.',
@@ -237,10 +277,11 @@ function atlas() {
     'map',
     'BAHÇELİEVLER',
     `<canvas id="atlas" width="900" height="900"></canvas>
-    <div class="tip">${icon('route')} Mavi nokta sensin. ${points.length ? 'Sarı işaret hedefin.' : ''}</div>
+    <div class="mapControls"><button id="zoomOut" aria-label="Uzaklaştır">−</button><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap katkıcıları · ODbL</a><button id="zoomIn" aria-label="Yakınlaştır">+</button></div>
+    <div class="tip">${icon('route')} Mavi ok sensin. ${points.length ? 'Sarı işaret hedefin.' : ''}</div>
     <p>${$('objective').innerText.replace('\n', ' · ')}</p>${go('close', 'HARİTAYI KAPAT', 'check')}`,
   )
-  map($('atlas'), s, points, true)
+  atlasControls($('atlas'), s, points)
 }
 function exitPanel() {
   if (panel === 'help' && previous === 'pause') return pause()
@@ -302,20 +343,21 @@ function job() {
     home = places[s.order.home]
   const floor = s.order.floor + '. kat'
   const unit = floor + ' · Daire ' + flat()
-  const curb = (building) => point(building.x, building.y + 21)
   const besideBike = () => {
-    const x = s.park.x - 36 * s.facing
-    if (valid('city', x, s.park.y)) return point(x, s.park.y)
+    for (const side of [1, -1]) {
+      const spot = ahead(s.park, s.parkAngle + (side * Math.PI) / 2, 1.16)
+      if (valid('city', spot.x, spot.y)) return spot
+    }
     return s.park
   }
   switch (s.stage) {
     case 'offer':
       return [null, 'Serbest sürüş', company().name, 'Yeni sipariş']
     case 'restaurant':
-      if (!s.riding && distance(s.park, shop) > 76)
+      if (!s.riding && distance(s.park, shop.curb) > 5)
         return [s.park, 'Önce motora dön', shop.name, 'Motora bin']
       return [
-        s.riding ? curb(shop) : shop,
+        s.riding ? shop.curb : shop,
         shop.name,
         shop.address,
         s.riding ? 'Motordan in' : 'Restorana gir',
@@ -327,10 +369,10 @@ function job() {
     case 'load':
       return [besideBike(), 'Motora dön', 'Paketi çantaya koy', 'Çantaya koy']
     case 'deliver':
-      if (!s.riding && distance(s.park, home) > 76)
+      if (!s.riding && distance(s.park, home.curb) > 5)
         return [s.park, home.name, 'Paket çantada', 'Motora bin']
       return [
-        s.riding ? curb(home) : besideBike(),
+        s.riding ? home.curb : besideBike(),
         home.name,
         home.address,
         s.riding ? 'Motordan in' : 'Paketi çıkar',
@@ -355,7 +397,7 @@ let target = null,
 function refresh() {
   const [dest, title, detail, label] = job()
   target = rideBack ? s.park : dest
-  const radius = s.riding || target === s.park ? 42 : s.scene === 'city' ? 25 : 18
+  const radius = s.riding ? 4.2 : target === s.park ? 1.95 : s.scene === 'city' ? 1.18 : 0.78
   near = !target || distance(s, target) <= radius
   if (near) auto = false
   points = near ? [] : route(s, target, s.scene, s.riding)
@@ -363,7 +405,7 @@ function refresh() {
   const canRide = s.scene === 'city' && !s.held
   const ridingLabel = s.riding
     ? 'İn'
-    : distance(s, s.park) < 42
+    : distance(s, s.park) <= 1.95
       ? 'Bin'
       : rideBack
         ? 'Vazgeç'
@@ -389,6 +431,7 @@ function refresh() {
     $('action').classList.toggle('active', auto)
     $('ride').hidden = !canRide || (near && ['restaurant', 'deliver'].includes(s.stage))
     $('ride').innerHTML = icon(s.riding ? 'walk' : 'bike') + ' ' + ridingLabel
+    $('camera').hidden = !s.riding
     $('mapButton').hidden = s.scene !== 'city'
   }
   if (s.scene === 'city') map($('radar'), s, points)
@@ -400,6 +443,9 @@ function change(stage, scene = s.scene, position = s) {
   s.x = position.x
   s.y = position.y
   s.moving = false
+  s.velocity = s.lean = 0
+  if (scene !== 'city') s.heading = 0
+  else if (!s.riding && position !== s) s.heading = bearing(s, s.park)
   auto = false
   rideBack = false
   refresh()
@@ -408,15 +454,18 @@ function change(stage, scene = s.scene, position = s) {
 function toggleBike() {
   if (anim || panel || s.scene !== 'city' || s.held) return
   if (s.riding) {
-    s.vertical = 0
+    s.parkAngle = s.heading
     s.park = point(s.x, s.y)
     s.riding = false
-    const spot = [-36 * s.facing, 36 * s.facing]
-      .map((dx) => point(s.x + dx, s.y))
+    const spot = [1, -1]
+      .map((side) => ahead(s, s.heading + (side * Math.PI) / 2, 1.16))
       .find((p) => valid('city', p.x, p.y))
     change(s.stage, 'city', spot || s)
-  } else if (distance(s, s.park) < 42) {
+    if (target) s.heading = bearing(s, target)
+    persist()
+  } else if (distance(s, s.park) <= 1.95) {
     s.riding = true
+    s.heading = s.parkAngle
     change(s.stage, 'city', s.park)
   } else {
     rideBack = !rideBack
@@ -461,6 +510,7 @@ function interact() {
   if (panel || anim || !playing) return
   if (!near) {
     auto = !auto
+    if (!auto) s.velocity = 0
     refresh()
     return
   }
@@ -470,7 +520,7 @@ function interact() {
       offer()
       break
     case 'restaurant':
-      if (distance(s.park, places[s.order.shop]) > 76) return toggleBike()
+      if (distance(s.park, places[s.order.shop].curb) > 5) return toggleBike()
       change('pickup', 'shop', exit)
       break
     case 'pickup':
@@ -491,7 +541,7 @@ function interact() {
       })
       break
     case 'deliver':
-      if (distance(s.park, places[s.order.home]) > 76) return toggleBike()
+      if (distance(s.park, places[s.order.home].curb) > 5) return toggleBike()
       animate('unload', () => {
         s.held = true
         s.cargo = false
@@ -516,18 +566,30 @@ function interact() {
       break
   }
 }
+function switchCamera() {
+  if (!s.riding || panel || anim) return
+  s.camera = (s.camera + 1) % cameras.length
+  notify(cameras[s.camera] + ' kamerası', 1050)
+  persist()
+}
+$('camera').onclick = switchCamera
 $('action').onclick = interact
 $('ride').onclick = toggleBike
 
 const keys = new Set()
 let stick = point(0, 0),
   pointer = null
+let stickHeading = 0,
+  keyHeading = 0
 function release() {
   keys.clear()
   stick = point(0, 0)
   pointer = null
   $('stick').firstElementChild.style.transform = ''
-  if (s) s.moving = false
+  if (s) {
+    s.moving = false
+    s.velocity = s.lean = 0
+  }
   engineSound(false)
 }
 function steer(e) {
@@ -542,6 +604,7 @@ function steer(e) {
 }
 $('stick').onpointerdown = (e) => {
   if (anim || panel) return
+  stickHeading = s.heading
   pointer = e.pointerId
   $('stick').setPointerCapture(pointer)
   steer(e)
@@ -561,6 +624,7 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (panel || !playing || anim || e.repeat) return
+  if (keys.size === 0) keyHeading = s.heading
   keys.add(e.code)
   if (e.code === 'KeyE' || e.code === 'Space') {
     e.preventDefault()
@@ -568,6 +632,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyM' && s.scene === 'city') atlas()
   if (e.code === 'KeyF') toggleBike()
+  if (e.code === 'KeyC') switchCamera()
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', release)
@@ -587,57 +652,97 @@ let elapsed = 0,
 function move(dt) {
   let dx = stick.x + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
   let dy = stick.y + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp')
-  const manual = Math.hypot(dx, dy) > 0.1
+  const manual = Math.hypot(dx, dy) > 0.105
   if (manual && auto) {
     auto = false
     refresh()
   }
-  if (!manual && !auto) {
-    if (s.moving) {
+  const speed = s.riding ? bikes[s.bike].speed / 9 : s.gear.includes(1) ? 4.8 : 3.55
+  const before = point(s.x, s.y)
+  let steer = 0
+  if (auto) {
+    s.velocity = Math.min(speed, s.velocity + dt * (s.riding ? 5.7 : 12))
+    let budget = s.velocity * dt
+    while (points.length && budget > 0) {
+      const next = points[0],
+        dist = distance(s, next)
+      if (dist < 0.02) {
+        points.shift()
+        continue
+      }
+      const desired = bearing(s, next)
+      const diff = turn(s.heading, desired)
+      steer = clamp(diff * 1.5, -1, 1)
+      s.heading += diff * clamp(dt * (s.riding ? 8 : 14), 0, 1)
+      const amount = Math.min(dist, budget)
+      const p = ahead(s, desired, amount)
+      if (!valid(s.scene, p.x, p.y)) {
+        auto = false
+        refresh()
+        break
+      }
+      Object.assign(s, p)
+      budget -= amount
+      if (amount === dist) points.shift()
+    }
+    if (!points.length || distance(s, target) < 0.045) {
+      auto = false
+      s.velocity = 0
       refresh()
       persist()
     }
-    s.moving = false
-    return
+  } else if (manual || s.velocity > 0.03) {
+    let heading
+    if (s.riding) {
+      steer = clamp(dx, -1, 1)
+      const desired = clamp(-dy, -0.23, 1) * speed
+      const amount = dt * (Math.abs(desired) > Math.abs(s.velocity) ? 6.2 : 15)
+      s.velocity += clamp(desired - s.velocity, -amount, amount)
+      s.heading += steer * dt * 2.15
+      heading = s.heading
+    } else {
+      s.velocity = manual ? speed : 0
+      heading = Math.atan2(dx, -dy)
+      if (s.scene === 'city') {
+        const pivot = stick.x || stick.y ? stickHeading : keyHeading
+        heading += pivot
+      }
+      s.heading += turn(s.heading, heading) * Math.min(1, dt * 16)
+    }
+    const p = ahead(s, heading, s.velocity * dt)
+    if (valid(s.scene, p.x, p.y)) Object.assign(s, p)
+    else if (valid(s.scene, p.x, s.y)) s.x = p.x
+    else if (valid(s.scene, s.x, p.y)) s.y = p.y
+    else s.velocity = 0
   }
-  s.moving = true
-  const speed = s.riding ? bikes[s.bike].speed : s.gear.includes(1) ? 108 : 80
-  let step = speed * dt
-  if (auto) {
-    while (points.length > 1 && distance(s, points[0]) < 0.1) points.shift()
-    dx = points[0].x - s.x
-    dy = points[0].y - s.y
-    step = Math.min(step, Math.hypot(dx, dy))
-  }
-  const length = Math.max(0.001, Math.hypot(dx, dy))
-  const x = s.x + (dx / length) * step,
-    y = s.y + (dy / length) * step
-  if (s.riding) {
-    s.vertical = Math.abs(dy) > Math.abs(dx) ? Math.sign(dy) : 0
-    if (!s.vertical) s.facing = Math.sign(dx)
-  }
-  if (valid(s.scene, x, s.y)) s.x = x
-  if (valid(s.scene, s.x, y)) s.y = y
-  if (auto && target && distance(s, target) < 3) {
-    auto = false
+  const moving = distance(before, s) > 0.0001
+  if (!auto && !moving && s.moving) {
     refresh()
     persist()
-  } else if (elapsed - lastRefresh > 130) {
-    if (!auto) refresh()
+  }
+  s.moving = moving
+  if (!manual && !auto && !moving) s.velocity = 0
+  s.lean += (-steer * 0.25 * clamp(s.velocity / 6, 0, 1) - s.lean) * Math.min(1, dt * 7)
+  if (elapsed - lastRefresh > 160) {
+    if (!auto && (moving || manual)) refresh()
     else if (s.scene === 'city') map($('radar'), s, points)
     lastRefresh = elapsed
   }
-  if (elapsed - lastSave > 1200) {
+  if (moving && elapsed - lastSave > 1100) {
     persist()
     lastSave = elapsed
   }
 }
-let lastTime = 0
+let lastTime = 0,
+  previousFrame = ''
 function loop(time) {
   requestAnimationFrame(loop)
-  const dt = Math.min(50, time - lastTime)
+  const dt = Math.min(85, time - lastTime)
   lastTime = time
   if (!playing) return
+  const frameKey = panel + '|' + innerWidth + '|' + innerHeight
+  if (panel && previousFrame === frameKey) return
+  previousFrame = frameKey
   if (!panel) {
     elapsed += dt
     if (anim) {
@@ -652,6 +757,11 @@ function loop(time) {
     } else move(dt / 1000)
   }
   engineSound(!panel && s.riding && s.moving && !document.hidden, s.bike)
-  draw($('world'), s, company(), points, elapsed, anim, place())
+  $('speed').hidden = !s.riding || s.camera === 2
+  if (s.riding) {
+    const text = Math.round(Math.abs(s.velocity) * 3.6) + ' km/sa'
+    if ($('speed').textContent !== text) $('speed').textContent = text
+  }
+  draw($('world'), s, company(), points, elapsed, anim)
 }
 document.fonts.ready.then(() => requestAnimationFrame(loop))

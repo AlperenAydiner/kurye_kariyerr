@@ -1,203 +1,217 @@
-export const blockW = 320,
-  blockH = 288,
-  count = 5
-export const width = blockW * count,
-  height = blockH * count
-export const streetNames = [
-  'Beşevler',
-  'Aşkabat Cd. (7. Cadde)',
-  'Azerbaycan Cd.',
-  'Taşkent Cd.',
-  'Kazakistan Cd.',
-  'Emek',
-]
-export const crossStreets = [
-  '1. Cadde',
-  '36. Sokak',
-  '42. Sokak',
-  '54. Sokak',
-  '60. Sokak',
-  'Milli Kütüphane',
-]
+import data from './ankara.js'
+
 export const point = (x, y) => ({ x, y })
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
-export const clamp = (n, a, b) => Math.min(b, Math.max(a, n))
+export const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
+export const bearing = (a, b) => Math.atan2(b.x - a.x, a.y - b.y)
+export const ahead = (p, h, d) => point(p.x + Math.sin(h) * d, p.y - Math.cos(h) * d)
+export const spawn = point(608.92, 708.53)
+export const startAngle = bearing(spawn, point(587.13, 642.33))
+export const exit = point(0, 3.25),
+  counter = point(0, -1.45),
+  lift = point(0, -2.5)
+export const doors = [-3, 0, 3].map((x) => point(x, -2.55))
 export const places = []
-export const shops = [],
-  homes = []
-const restaurants = [
-  ['Ankara Döner', 'Et döner'],
-  ['Simit Fırını', 'Simit ve çay'],
-  ['Bahçeli Pide', 'Kıymalı pide'],
-  ['Tostçu Ali', 'Karışık tost'],
-  ['7. Cadde Burger', 'Çizburger'],
-  ['Usta Kebap', 'Adana dürüm'],
-  ['Ege Lokantası', 'Ev yemeği'],
-  ['Kahve Evi', 'Latte ve kek'],
-  ['Köfteci Can', 'Köfte ekmek'],
-  ['Pizza Durağı', 'Karışık pizza'],
-]
-const apartments = [
-  'Güneş',
-  'Menekşe',
-  'Lale',
-  'Başkent',
-  'Çınar',
-  'Kardelen',
-  'Dostlar',
-  'Pınar',
-  'Yıldız',
-  'Özlem',
-  'Defne',
-  'Akasya',
-  'Emek',
-]
-for (let row = 0; row < count; row++) {
-  for (let col = 0; col < count; col++) {
-    const id = places.length
-    const park = [6, 18].includes(id)
-    const shop = [0, 2, 4, 7, 10, 12, 14, 16, 20, 23].includes(id)
-    const name = park
-      ? id === 6
-        ? 'Bahçeli Parkı'
-        : 'Emek Parkı'
-      : shop
-        ? restaurants[shops.length][0]
-        : apartments[homes.length] + ' Apt.'
-    const x = col * blockW + 160,
-      y = row * blockH + 208
-    const place = {
-      id,
-      x,
-      y,
-      name,
-      shop,
-      park,
-      address: streetNames[row + 1] + ' No. ' + (col * 8 + row + 1),
-    }
-    if (shop) {
-      place.food = restaurants[shops.length][1]
-      shops.push(place)
-    } else if (!park) homes.push(place)
-    places.push(place)
+function entrance([name, food, building, edge, road, [wall, street]]) {
+  const a = point(...wall),
+    b = point(...street)
+  const angle = bearing(a, b)
+  const width = data.roads[road][1]
+  const dest = {
+    id: places.length,
+    name,
+    food,
+    building,
+    edge,
+    angle,
+    wall: a,
+    street: b,
+    address: data.roads[road][0],
+    curb: ahead(b, angle, -width * 0.32),
+    ...ahead(a, angle, 1.25),
   }
+  places.push(dest)
+  return dest
 }
+export const shops = data.shops.map(entrance)
+export const homes = data.homes.map(entrance)
 
-export const doors = [point(52, 129), point(158, 129), point(264, 129)]
-export const exit = point(160, 222),
-  lift = point(160, 104),
-  counter = point(160, 126)
-export const tables = [point(54, 162), point(260, 158)]
-const obstacles = {
-  shop: tables.map((p) => [p.x - 41, p.y - 27, p.x + 41, p.y + 27]),
-  lobby: [
-    [0, 130, 85, 180],
-    [235, 130, 320, 180],
-  ],
-  floor: [],
+// Index footprints in metre-based tiles for collision and camera checks.
+const grid = new Map()
+const tile = (x, y) => Math.floor(x / 32) + Math.floor(y / 32) * 1000
+for (const [ring] of data.houses) {
+  const xs = ring.map((v) => v[0]),
+    ys = ring.map((v) => v[1])
+  for (let x = Math.min(...xs) - 1; x <= Math.max(...xs) + 33; x += 32)
+    for (let y = Math.min(...ys) - 1; y <= Math.max(...ys) + 33; y += 32) {
+      const k = tile(x, y)
+      if (!grid.has(k)) grid.set(k, [])
+      grid.get(k).push(ring)
+    }
+}
+export function inside(x, y, ring, buffer = 0) {
+  let within = false
+  for (let j = ring.length - 1, i = 0; i < ring.length; j = i++) {
+    const [ax, ay] = ring[j],
+      [bx, by] = ring[i]
+    if (ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) within = !within
+    if (buffer) {
+      const dx = bx - ax,
+        dy = by - ay
+      const f = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1)
+      if ((ax + dx * f - x) ** 2 + (ay + dy * f - y) ** 2 < buffer ** 2) return true
+    }
+  }
+  return within
+}
+export function obstructed(x, y, radius = 0.32) {
+  return grid.get(tile(x, y))?.some((r) => inside(x, y, r, radius)) || false
 }
 export function valid(scene, x, y) {
-  if (scene === 'city') {
-    if (x < -40 || x > width + 40 || y < -40 || y > height + 40) return false
-    const col = Math.floor(x / blockW),
-      row = Math.floor(y / blockH)
-    if (col < 0 || col >= count || row < 0 || row >= count || places[row * count + col].park)
-      return true
-    const dx = x - col * blockW,
-      dy = y - row * blockH
-    return dx <= 60 || dx >= 260 || dy <= 44 || dy >= 196
+  if (scene === 'city') return data.boundary.some((b) => inside(x, y, b, 100)) && !obstructed(x, y)
+  if (Math.abs(x) > 4.65 || Math.abs(y) > 3.65) return false
+  if (scene === 'shop')
+    return y >= -1.68 && !(Math.abs(x) > 1.7 && Math.abs(x) < 4.36 && Math.abs(y - 0.9) < 1.32)
+  if (scene === 'lobby') return !(Math.abs(x) > 3.45 && Math.abs(y) < 2.2)
+  return true
+}
+
+const nodes = new Map()
+function junction(pair) {
+  const key = pair.join(',')
+  if (!nodes.has(key)) nodes.set(key, { ...point(...pair), links: [] })
+  return nodes.get(key)
+}
+export const edges = []
+for (const [name, width, mode, line] of data.roads) {
+  if (mode === 2) continue
+  for (let i = 1; i < line.length; i++) {
+    const a = junction(line[i - 1]),
+      b = junction(line[i])
+    const length = distance(a, b)
+    if (length < 0.01 || !valid('city', a.x, a.y) || !valid('city', b.x, b.y) || !clear(a, b, 'city'))
+      continue
+    const edge = { a, b, length, name, width, oneWay: mode === 1 }
+    edges.push(edge)
+    a.links.push([b, length, false])
+    b.links.push([a, length, edge.oneWay])
   }
-  const minY = scene === 'shop' ? 115 : 98
-  return (
-    x >= 18 &&
-    x <= 302 &&
-    y >= minY &&
-    y <= 226 &&
-    !obstacles[scene].some(([l, t, r, b]) => x > l && x < r && y > t && y < b)
-  )
 }
-
-function roadDistance(x, y) {
-  return Math.min(
-    Math.abs(x - blockW * Math.round(x / blockW)),
-    Math.abs(y - blockH * Math.round(y / blockH)),
-  )
-}
-
-// Weighted grid routing keeps the rider on avenues but also reaches arbitrary parking spots.
-const step = 8,
-  cols = width / step + 11,
-  rows = height / step + 11
-const cell = (x, y) => Math.round((y + 40) / step) * cols + Math.round((x + 40) / step)
-const position = (i) => point((i % cols) * step - 40, Math.floor(i / cols) * step - 40)
-const costs = new Uint8Array(cols * rows)
-for (let i = 0; i < costs.length; i++) {
-  const { x, y } = position(i)
-  if (valid('city', x, y)) costs[i] = roadDistance(x, y) <= 10 ? 1 : roadDistance(x, y) <= 35 ? 2 : 4
-}
-
-// Continuous movement can leave the player closer to a blocked cell than a walkable one.
-function nearestCell(p, scene) {
-  const center = cell(p.x, p.y)
-  let closest = center,
-    best = Infinity
-  for (const offset of [0, -1, 1, cols, -cols, cols + 1, cols - 1, -cols + 1, -cols - 1]) {
-    const index = center + offset
-    const pos = position(index)
-    if (!valid(scene, pos.x, pos.y)) continue
-    const dist = distance(pos, p)
-    if (dist < best) {
-      closest = index
-      best = dist
+export function nearest(p) {
+  let best = null,
+    min = Infinity
+  for (const edge of edges) {
+    const { a, b, length } = edge
+    const t = clamp(((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / length ** 2, 0, 1)
+    const x = a.x + t * (b.x - a.x),
+      y = a.y + t * (b.y - a.y)
+    const d = (p.x - x) ** 2 + (p.y - y) ** 2
+    if (d < min) {
+      min = d
+      best = { edge, x, y, t }
     }
   }
-  return closest
+  return best
 }
 
-export function route(start, end, scene, riding) {
-  const outside = scene === 'city'
-  const from = nearestCell(start, scene),
-    to = nearestCell(end, scene)
-  const prev = new Int32Array(costs.length).fill(-1)
-  const cost = new Int32Array(costs.length).fill(1e6)
-  const queue = [[from]]
-  cost[from] = 0
-  for (let score = 0; score < queue.length && cost[to] > score; score++) {
-    if (!queue[score]) continue
-    for (const i of queue[score]) {
-      if (cost[i] !== score) continue
-      for (const delta of [1, -1, cols, -cols]) {
-        const j = i + delta
-        if (
-          j < 0 ||
-          j >= costs.length ||
-          (delta === 1 && j % cols === 0) ||
-          (delta === -1 && i % cols === 0)
-        )
-          continue
-        if (outside) {
-          if (!costs[j]) continue
-        } else {
-          const p = position(j)
-          if (!valid(scene, p.x, p.y)) continue
-        }
-        const next = score + (riding ? costs[j] : 1)
-        if (cost[j] <= next) continue
-        cost[j] = next
-        prev[j] = i
-        queue[next] ??= []
-        queue[next].push(j)
+// Split the start and end segments at their projections, respecting mapped one-way streets.
+function roadRoute(start, end, ignoreDirection = false) {
+  const first = nearest(start),
+    last = nearest(end)
+  const src = first.edge,
+    dst = last.edge
+  if (src === dst && (ignoreDirection || !src.oneWay || first.t <= last.t)) return [first, last, end]
+  const costs = new Map(),
+    prev = new Map(),
+    pending = new Set()
+  function offer(node, cost, parent) {
+    if (cost >= (costs.get(node) ?? Infinity)) return
+    costs.set(node, cost)
+    prev.set(node, parent)
+    pending.add(node)
+  }
+  offer(src.b, distance(first, src.b), null)
+  if (!src.oneWay || ignoreDirection || first.t < 0.001) offer(src.a, distance(first, src.a), null)
+  let goal = null,
+    total = Infinity
+  while (pending.size) {
+    let current = null,
+      lowest = Infinity
+    for (const n of pending)
+      if (costs.get(n) < lowest) {
+        current = n
+        lowest = costs.get(n)
+      }
+    if (lowest >= total) break
+    pending.delete(current)
+    if (
+      current === dst.a ||
+      (current === dst.b && (ignoreDirection || !dst.oneWay || last.t > 0.999))
+    ) {
+      const cost = lowest + distance(current, last)
+      if (cost < total) {
+        total = cost
+        goal = current
       }
     }
+    for (const [next, weight, reverse] of current.links) {
+      if (!reverse || ignoreDirection) offer(next, lowest + weight, current)
+    }
   }
-  const path = [point(end.x, end.y)]
-  if (prev[to] === -1) return path
-  let last = 0
-  for (let i = to; i !== from; i = prev[i]) {
-    const delta = i - prev[i]
-    if (delta !== last) path.push(position(i))
-    last = delta
-  }
-  path.push(position(from))
+  if (!goal) return ignoreDirection ? [end] : roadRoute(start, end, true)
+  const path = [end, last]
+  for (let n = goal; n; n = prev.get(n)) path.push(n)
+  path.push(first)
   return path.reverse()
+}
+function clear(a, b, scene) {
+  const length = distance(a, b)
+  for (let d = 0.25; d < length; d += 0.25) {
+    if (!valid(scene, a.x + ((b.x - a.x) * d) / length, a.y + ((b.y - a.y) * d) / length)) return false
+  }
+  return true
+}
+
+// Local walking paths also handle a player parked away from the road network.
+function detour(a, b, scene) {
+  if (clear(a, b, scene)) return [b]
+  const step = scene === 'city' ? 0.8 : 0.32
+  const seen = new Set([0]),
+    queue = [{ ...a, i: 0, j: 0 }]
+  for (let k = 0; k < queue.length && k < 12000; k++) {
+    const node = queue[k]
+    if (clear(node, b, scene)) {
+      const result = [b]
+      for (let at = node; at.parent; at = at.parent) result.push(point(at.x, at.y))
+      return result.reverse()
+    }
+    for (const [di, dj] of [
+      [0, 1],
+      [0, -1],
+      [1, 0],
+      [-1, 0],
+    ]) {
+      const i = node.i + di,
+        j = node.j + dj,
+        key = i + j * 100000
+      if (seen.has(key)) continue
+      seen.add(key)
+      const x = a.x + i * step,
+        y = a.y + j * step
+      if (valid(scene, x, y)) queue.push({ x, y, i, j, parent: node })
+    }
+  }
+  return [b]
+}
+export function route(start, end, scene, riding) {
+  const path =
+    scene === 'city' && (riding || distance(start, end) > 45) ? roadRoute(start, end, !riding) : [end]
+  const output = []
+  let current = start
+  for (const p of path) {
+    if (distance(p, current) < 0.12) continue
+    output.push(...detour(current, point(p.x, p.y), scene))
+    current = p
+  }
+  return output.length ? output : [end]
 }

@@ -1,5 +1,6 @@
 export const $ = (id) => document.getElementById(id)
 const paths = {
+  camera: 'M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
   volume: 'M11 4 5 9H2v6h3l6 5z M15 8q4 4 0 8 M18 4q8 8 0 16',
   mute: 'M11 4 5 9H2v6h3l6 5z M16 9l6 6m0-6-6 6',
   pin: 'M20 10Q20 15 12 22 4 15 4 10a8 8 0 1 1 16 0 M14 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0',

@@ -1,7 +1,7 @@
 import * as T from './three/three.module.min.js'
-import { Batch, mesh, group, texture } from './geometry.js?v=5'
-import { height, bend } from './terrain.js?v=5'
-import { config } from './settings.js?v=5'
+import { Batch, mesh, group, texture } from './geometry.js?v=6'
+import { height, bend } from './terrain.js?v=6'
+import { config } from './settings.js?v=6'
 import data from './ankara.js?v=3'
 import land from './relief.js?v=4'
 
@@ -128,6 +128,10 @@ export function landmark(city, mat) {
 export function furniture(batch, foliage, plant, p) {
   const { x, y: z, h, kind, seed } = p
   if (kind === 'tree') {
+    if (z > 350 && z < 800 && Math.abs(x - 608.92 - 0.3 * (z - 708.53)) < 8) {
+      batch.block(x, -0.029, z, 1.07, 0.037, 1.19, 0x94806a, -h)
+      batch.block(x, -0.003, z, 0.933, 0.028, 1.058, 0x574c3a, -h)
+    }
     plant(foliage, x, z, 0.86 + (seed % 13) * 0.025, h)
     return
   }

@@ -1,3 +1,4 @@
+import { tour } from '../public/boulevard.js?v=6'
 import {
   scenery,
   streetObstacle,
@@ -9,14 +10,19 @@ import {
   distance,
   spawn,
   nearest,
-} from '../public/world.js?v=5'
+} from '../public/world.js?v=6'
 import assert from 'node:assert/strict'
 import data from '../public/ankara.js'
-import { starts, bikes, cars, orderDelay, config } from '../public/settings.js?v=5'
-import { height, grade } from '../public/terrain.js?v=5'
+import { starts, bikes, cars, orderDelay, config } from '../public/settings.js?v=6'
+import { height, grade } from '../public/terrain.js?v=6'
 assert.equal(bikes[0].speed, 80)
 assert.equal(bikes.length, 5)
-assert.equal(cars.length, 6)
+assert.equal(cars.length, 8)
+assert.equal(tour.length, 6)
+for (const { name, x, y, heading, pan } of tour) {
+  assert(valid('city', x, y), name)
+  assert(Number.isFinite(heading + pan))
+}
 for (const [name, x, y, h] of starts) {
   assert(valid('city', x, y), name)
   assert(Number.isFinite(grade(x, y, h)))

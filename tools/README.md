@@ -35,6 +35,10 @@ node tools/check.mjs
 
 ## Ufuk ve grafik ayarları
 
-`python tools/horizon.py /tmp/glo30.tif` komutu, aynı yükseklik karosundan `public/ridges.js` dosyasını üretir. Bahçelievler merkezinden üç uzaklık aralığında 512 yöne bakılarak en yüksek görüş açıları hesaplanır. Karonun kuzeyinde görüş ışınları veri sınırında kesilir. Ufuk katmanlarının uzaklığı ve dikey ölçeği görsel amaçlıdır.
+Ufukta üç sıra temsili apartman bulunur. Uzak cepheler için tek bir pencere dokusu oluşturulur. Eski dağ profili artık yüklenmiyor. Yolların yerel eğimi ayrı olarak `relief.js` verisinden alınır.
+
+`?cadde=7` bağlantısı altı duraklı turu açar. Durakların konumu, Aşkabat Caddesi orta çizgisi ve yanal uzaklığa göre `public/boulevard.js` içinde hesaplanır. Turun kariyer kaydına etkisi yoktur. Varsayılan rastgele hava seçiminde ilk dört durak bulutlu, son iki durak güneşlidir. Sabit bir hava seçimi bütün duraklara uygulanır.
+
+Test ayarları → Sürüş ve Mola → Sürüş kontrolleri ekranları aynı ayarları kullanır. Tek çubuk, oklarla pedallar ve çubukla pedallar arasında geçiş yapılabilir. Kamera kaydırma yönü, hızı ve sürüşte otomatik ortalama ayrı ayrı ayarlanır.
 
 Grafik düzeyi ana menüde Test ayarları → Şehir bölümündedir. Dört düzeyin çözünürlük, gölge haritası ve çizim mesafesi sınırları `public/lighting.js` içinde tanımlanır. Yüksek ve Ultra düzeyleri asfalt normal haritasını ve motor malzemelerinde çevre yansımasını kullanır. Cephe yansımaları temsili bir çevre dokusundan örneklenir. Oyunun çalışması için harici doku servisi gerekmez.

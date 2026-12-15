@@ -1,4 +1,5 @@
-import { config } from './settings.js?v=5'
+import { avenuePoint } from './boulevard.js?v=6'
+import { config } from './settings.js?v=6'
 import land from './relief.js?v=4'
 import data from './ankara.js?v=3'
 
@@ -85,6 +86,12 @@ export function streetObstacle(x, y, radius = 0.32) {
 }
 const noise = (n) => Math.abs(Math.sin(n * 127.31) * 43277.32) % 1
 function streetItem(kind, x, y, h, seed) {
+  // Keep the shop forecourt and the bank's flagpoles clear.
+  if (
+    kind === 'tree' &&
+    ((x > 587 && x < 596 && y > 661 && y < 683) || (x > 596 && x < 601 && y > 651 && y < 659))
+  )
+    return
   const radius = kind === 'cart' ? 1 : kind === 'tree' ? 0.24 : 0.12
   if (obstructed(x, y, radius + 0.35) || streetObstacle(x, y, 3)) return
   if (places.some((p) => distance(p, { x, y }) + distance(p.curb, { x, y }) < distance(p, p.curb) + 3))
@@ -100,6 +107,17 @@ function streetItem(kind, x, y, h, seed) {
     }
   }
 }
+for (const z of [
+  774, 739, 702, 668, 622, 588, 536, 513, 477, 446, 418, 383, 349, 317, 281, 246, 211, 178,
+]) {
+  const [x, y, h] = avenuePoint(z, 4.93)
+  streetItem('arc', x, y, h - Math.PI / 2, z)
+}
+if (config.trees)
+  for (const z of [753, 727, 692, 685, 659, 654, 631, 610, 589, 573]) {
+    const [x, y, h] = avenuePoint(z, -5.04)
+    streetItem('tree', x, y, h - Math.PI / 2, z)
+  }
 const roadSegments = []
 for (const [, w, mode, line] of data.roads) {
   if (mode === 2) continue

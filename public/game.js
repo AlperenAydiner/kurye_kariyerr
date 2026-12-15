@@ -1,6 +1,7 @@
-import { config, optionsKey, weather, climates, bikes, starts, orderDelay } from './settings.js?v=5'
-import { tester } from './tester.js?v=5'
-import { grade } from './terrain.js?v=5'
+import { tour } from './boulevard.js?v=6'
+import { config, optionsKey, weather, climates, bikes, starts, orderDelay } from './settings.js?v=6'
+import { tester } from './tester.js?v=6'
+import { grade } from './terrain.js?v=6'
 import { $, icon, modal, go, close, notify, tone, engineSound, save, load, sound } from './ui.js?v=4'
 import {
   spawn,
@@ -20,9 +21,9 @@ import {
   valid,
   nearest,
   route,
-} from './world.js?v=5'
-import { draw, cameras, turn, cameraBearing } from './art.js?v=5'
-import { map, atlasControls } from './map.js?v=5'
+} from './world.js?v=6'
+import { draw, cameras, turn, cameraBearing } from './art.js?v=6'
+import { map, atlasControls } from './map.js?v=6'
 
 const companies = [
   { name: 'Yemeksepeti', color: '#ec1854', rate: 95, tip: 20, tag: 'YS' },
@@ -157,12 +158,31 @@ function offer() {
   tone(800, 0.14)
   tone(1100, 0.25, 0.15)
 }
-function start() {
+function visit(i) {
+  release()
+  const { x, y, heading, pan } = tour[i]
+  Object.assign(s, {
+    x,
+    y,
+    heading,
+    park: point(x, y),
+    parkAngle: heading,
+    riding: true,
+    camera: 3,
+    stop: i,
+    pan,
+  })
+  if (config.weather === 'random') s.weather = i < 4 ? 'clouds' : 'clear'
+  rideBack = auto = false
+  refresh()
+}
+function start(guided = config.mode === 'tour') {
   $('home').hidden = true
   $('game').hidden = false
   playing = true
   closePanel()
-  free = config.mode === 'free'
+  free = guided || config.mode === 'free'
+  $('game').classList.toggle('tour', guided)
   s = free ? null : career
   const fresh = !s
   if (fresh) {
@@ -197,7 +217,9 @@ function start() {
   lastLabel = ''
   previousFrame = ''
   setWeather()
-  if (fresh && !free) nextOrder()
+  if (!guided) s.pan = 0
+  if (guided) visit(0)
+  else if (fresh && !free) nextOrder()
   else if (s.stage === 'wait' && (!config.delay || Date.now() >= s.readyAt)) newOrder()
   else {
     refresh()
@@ -277,7 +299,7 @@ function buy(index) {
 function openPanel(id, title, html) {
   release()
   panel = id
-  $('panel').classList.toggle('settings', id === 'tester')
+  $('panel').classList.toggle('settings', id === 'tester' || id === 'controls')
   modal(title, html)
 }
 function closePanel() {
@@ -289,11 +311,11 @@ function help() {
   const tips = [
     [
       'walk',
-      'Motorla ilerlemek için kumandayı yukarı it. Sağa ve sola yön ver, fren için aşağı çek. Durduktan sonra bırakıp yeniden aşağı çekersen geri gidersin. Yürürken çubuk kameraya göre yön verir. Klavyede WASD veya yön tuşlarını kullan.',
+      'Motorla ilerlemek için kumandayı yukarı it. Sağa ve sola yön ver, fren için aşağı çek. Durduktan sonra bırakıp yeniden aşağı çekersen geri gidersin. Mola menüsünden okları veya çubuğu ayrı pedallarla kullanabilirsin. Yürürken çubuk kameraya göre yön verir. Klavyede WASD veya yön tuşlarını kullan.',
     ],
     [
       'camera',
-      'Kamera düğmesi veya C tuşuyla takip, geniş açı ve kask arasında geçiş yap. Etrafına bakmak için görüntüyü sürükle.',
+      'Kamera düğmesi veya C tuşuyla takip, geniş açı, kask ve cadde arasında geçiş yap. Etrafına bakmak için görüntüyü sürükle.',
     ],
     [
       'route',
@@ -322,7 +344,7 @@ function pause() {
     'MOLA',
     `<h3>${company().name} · ${bikes[s.bike].name}</h3>
     <p>${s.count} teslimat · ${cash(s.money)}</p>
-    ${go('close', 'DEVAM ET')}${chip('help', 'Nasıl oynanır?', 'help')}
+    ${go('close', 'DEVAM ET')}${chip('controls', 'Sürüş kontrolleri', 'bike')}${chip('help', 'Nasıl oynanır?', 'help')}
     ${chip('toggle', sound ? 'Sesi kapat' : 'Sesi aç', sound ? 'volume' : 'mute')}
     ${s.stage === 'offer' ? chip('company', 'Şirket değiştir', 'bike') : ''}
     ${chip('home', free ? 'Ana menüye dön' : 'Kaydet ve ana menüye dön', 'home')}`,
@@ -340,10 +362,12 @@ function atlas() {
   atlasControls($('atlas'), s, points)
 }
 function exitPanel() {
-  if (panel === 'help' && previous === 'pause') return pause()
+  if (panel === 'controls' || (panel === 'help' && previous === 'pause')) return pause()
   closePanel()
 }
 function menu() {
+  if (s.stop != null && new URLSearchParams(location.search).get('cadde') === '7')
+    history.replaceState(null, '', location.pathname)
   persist()
   release()
   playing = false
@@ -357,6 +381,11 @@ function menu() {
 const actions = {
   close: exitPanel,
   help,
+  controls: () =>
+    driving(() => {
+      if (config.look === 'locked' || config.look === 'horizontal') s.pan = 0
+      inputLayout()
+    }),
   pause,
   map: atlas,
   shop: garage,
@@ -385,7 +414,7 @@ const actions = {
     change('restaurant')
   },
 }
-const summary = tester({
+const { summary, driving } = tester({
   open: openPanel,
   close: closePanel,
   companies,
@@ -396,7 +425,7 @@ const summary = tester({
     companyIndex = config.company
   },
 })
-$('start').onclick = () => (career || config.mode === 'free' ? start() : choose())
+$('start').onclick = () => (career || config.mode !== 'career' ? start() : choose())
 document.addEventListener('click', (e) => {
   const el = e.target.closest('button')
   if (!el || anim) return
@@ -412,6 +441,13 @@ document.addEventListener('click', (e) => {
 })
 
 function job() {
+  if (s.stop != null)
+    return [
+      null,
+      tour[s.stop].name,
+      '7. Cadde   ·   ' + (s.stop + 1) + ' / ' + tour.length,
+      s.stop === tour.length - 1 ? 'Turu bitir' : 'Sonraki durak',
+    ]
   if (s.stage === 'free')
     return [null, bikes[s.bike].name, climates[s.weather] + ' · Serbest sürüş', 'Test menüsü']
   if (s.stage === 'wait')
@@ -514,6 +550,7 @@ function refresh() {
     $('action').classList.toggle('active', auto)
     $('ride').hidden = !canRide || (near && ['restaurant', 'deliver'].includes(s.stage))
     $('ride').innerHTML = icon(s.riding ? 'walk' : 'bike') + ' ' + ridingLabel
+    inputLayout()
     $('camera').hidden = !s.riding
     $('mapButton').hidden = s.scene !== 'city'
   }
@@ -534,8 +571,16 @@ function change(stage, scene = s.scene, position = s) {
   refresh()
   persist()
 }
+function inputLayout() {
+  const mode = s.riding ? config.drive : 'stick'
+  $('game').dataset.drive = mode
+  $('stick').hidden = mode === 'arrows'
+  $('arrows').hidden = mode !== 'arrows'
+  $('pedals').hidden = mode === 'stick'
+}
 function toggleBike() {
   if (anim || panel || s.scene !== 'city' || s.held) return
+  release()
   if (s.riding) {
     s.parkAngle = s.heading
     s.park = point(s.x, s.y)
@@ -591,6 +636,7 @@ function delivered() {
 }
 function interact() {
   if (panel || anim || !playing) return
+  if (s.stop != null && !rideBack && s.stop + 1 < tour.length) return visit(s.stop + 1)
   if (s.stage === 'free' && !rideBack) return menu()
   if (s.stage === 'wait' && !rideBack) return atlas()
   if (!near) {
@@ -653,8 +699,12 @@ function interact() {
 }
 function switchCamera() {
   if (!s.riding || panel || anim) return
-  config.camera = s.camera = (s.camera + 1) % cameras.length
-  save(optionsKey, config)
+  s.pan = 0
+  s.camera = (s.camera + 1) % cameras.length
+  if (s.stop == null) {
+    config.camera = s.camera
+    save(optionsKey, config)
+  }
   notify(cameras[s.camera] + ' kamerası', 1050)
   persist()
 }
@@ -662,12 +712,39 @@ $('camera').onclick = switchCamera
 $('action').onclick = interact
 $('ride').onclick = toggleBike
 
+// Each contact owns one control. Releasing a pedal leaves the steering finger down.
+const contacts = new Map()
+function endContact(e) {
+  const button = contacts.get(e.pointerId)
+  if (!button) return
+  contacts.delete(e.pointerId)
+  button.classList.remove('down')
+  if (button.id === 'brake') braking = false
+  if (playing && !panel) {
+    refresh()
+    persist()
+  }
+}
+for (const button of document.querySelectorAll('#pedals button, #arrows button')) {
+  button.oncontextmenu = (e) => e.preventDefault()
+  button.onpointerdown = (e) => {
+    if (!playing || !s.riding || panel || anim || button.classList.contains('down')) return
+    e.preventDefault()
+    button.setPointerCapture(e.pointerId)
+    contacts.set(e.pointerId, button)
+    button.classList.add('down')
+  }
+  button.onpointerup = button.onpointercancel = button.onlostpointercapture = endContact
+}
+const pressed = (id) => Number($(id).classList.contains('down'))
 const keys = new Set()
 let stick = point(0, 0),
   pointer = null
 let steering = 0,
   braking = false
 function release() {
+  for (const button of contacts.values()) button.classList.remove('down')
+  contacts.clear()
   keys.clear()
   steering = 0
   braking = false
@@ -683,8 +760,9 @@ function release() {
 function steer(e) {
   if (pointer !== e.pointerId) return
   const { x, y, width } = $('stick').getBoundingClientRect()
-  const dx = e.clientX - x - width / 2,
+  let dx = e.clientX - x - width / 2,
     dy = e.clientY - y - width / 2
+  if (s.riding && config.drive === 'split') dy = 0
   const length = Math.hypot(dx, dy)
   const raw = clamp((length / width - 0.042) / 0.257, 0, 1)
   const scale = (raw * (0.48 + 0.52 * raw)) / (length || 1)
@@ -702,7 +780,7 @@ $('stick').onpointermove = steer
 $('stick').onlostpointercapture = (e) => {
   if (pointer === e.pointerId) {
     pointer = null
-    braking = false
+    if (!pressed('brake')) braking = false
     stick = point(0, 0)
     $('stick').firstElementChild.style.transform = ''
     if (playing && !panel) {
@@ -746,6 +824,13 @@ let elapsed = 0,
 function move(dt) {
   let dx = stick.x + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
   let dy = stick.y + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp')
+  if (s.riding && config.drive !== 'stick') {
+    dx += pressed('right') - pressed('left')
+    if (pressed('brake')) {
+      dy = 1
+      if (pressed('gas')) braking = true
+    } else if (pressed('gas')) dy = -1
+  }
   if (dy < 0.1) braking = false
   const strength = Math.min(1, Math.hypot(dx, dy))
   const manual = strength > 0.045
@@ -871,7 +956,7 @@ function loop(time) {
         done()
       }
     } else {
-      if (config.weather === 'random' && elapsed >= nextWeather) {
+      if (s.stop == null && config.weather === 'random' && elapsed >= nextWeather) {
         setWeather()
         notify(climates[s.weather])
         refresh()
@@ -884,7 +969,7 @@ function loop(time) {
     }
   }
   engineSound(!panel && s.riding && s.moving && !document.hidden, s.bike)
-  $('speed').hidden = !s.riding || s.camera === 2
+  $('speed').hidden = !s.riding || s.camera === 2 || (s.stop != null && !s.moving)
   if (s.riding) {
     const text = Math.round(Math.abs(s.velocity) * 3.6) + ' km/sa'
     if ($('speed').textContent !== text) $('speed').textContent = text
@@ -892,3 +977,5 @@ function loop(time) {
   draw($('world'), s, company(), points, elapsed, anim)
 }
 document.fonts.ready.then(() => requestAnimationFrame(loop))
+
+if (new URLSearchParams(location.search).get('cadde') === '7') start(true)

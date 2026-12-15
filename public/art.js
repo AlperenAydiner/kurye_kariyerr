@@ -1,14 +1,15 @@
-import { quality, reflect } from './lighting.js?v=5'
-import { height, grade } from './terrain.js?v=5'
-import { environment } from './weather.js?v=5'
+import { config } from './settings.js?v=6'
+import { quality, reflect } from './lighting.js?v=6'
+import { height, grade } from './terrain.js?v=6'
+import { environment } from './weather.js?v=6'
 import * as T from './three/three.module.min.js'
-import { cityScene } from './city.js?v=5'
-import { interiors } from './interiors.js?v=5'
-import { person, motorcycle, parcel } from './models.js?v=5'
-import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js?v=5'
-import { mesh, group, texture } from './geometry.js?v=5'
+import { cityScene } from './city.js?v=6'
+import { interiors } from './interiors.js?v=6'
+import { person, motorcycle, parcel } from './models.js?v=6'
+import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js?v=6'
+import { mesh, group, texture } from './geometry.js?v=6'
 
-export const cameras = ['Takip', 'Geniş açı', 'Kask']
+export const cameras = ['Takip', 'Geniş açı', 'Kask', 'Cadde']
 export const turn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 const v = (p, height = 0) => new T.Vector3(p.x, height, p.y)
 function navigation(scene) {
@@ -118,16 +119,34 @@ function setup(canvas) {
     yaw = 0,
     prevScene = '',
     lastTime = 0
+  // The canvas uses pointer events only. Suppress native flings swallowing the next HUD tap.
+  canvas.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.cancelable) e.preventDefault()
+    },
+    { passive: false },
+  )
   canvas.onpointerdown = (e) => {
+    if (drag || config.look === 'locked') return
     canvas.setPointerCapture(e.pointerId)
-    drag = [e.clientX, e.clientY]
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
   }
-  canvas.onlostpointercapture = () => (drag = null)
+  canvas.onlostpointercapture =
+    canvas.onpointercancel =
+    canvas.onpointerup =
+      (e) => {
+        if (e.pointerId === drag?.id) drag = null
+      }
+  window.addEventListener('blur', () => (drag = null))
   canvas.onpointermove = (e) => {
-    if (!drag) return
-    yaw -= (e.clientX - drag[0]) * 0.008
-    pitch = clamp(pitch + (e.clientY - drag[1]) * 0.005, -0.32, 0.45)
-    drag = [e.clientX, e.clientY]
+    if (drag?.id !== e.pointerId) return
+    const speed = config.sensitivity * (config.look === 'invert' ? -1 : 1)
+    yaw = turn(0, yaw - (e.clientX - drag.x) * 0.008 * speed)
+    if (config.look !== 'horizontal')
+      pitch = clamp(pitch + (e.clientY - drag.y) * 0.005 * speed, -0.32, 0.45)
+    drag.x = e.clientX
+    drag.y = e.clientY
   }
   function positionCamera(s, line, anim, dt) {
     const outside = s.scene === 'city',
@@ -138,8 +157,15 @@ function setup(canvas) {
       yaw = 0
       pitch = 0
     }
+    if (s.pan != null) {
+      drag = null
+      heading = s.heading
+      yaw = s.pan
+      pitch = Math.abs(yaw) > 0.5 ? -0.175 : 0
+      delete s.pan
+    }
     prevScene = s.scene
-    if (!drag && s.moving && s.riding) {
+    if (!drag && s.moving && s.riding && (config.center || config.look === 'locked')) {
       pitch *= Math.exp(-dt * 6)
       yaw *= Math.exp(-dt * 6)
     }
@@ -156,6 +182,11 @@ function setup(canvas) {
       const pos = point(s.x * 0.64, s.y * 0.43)
       eye = v(ahead(pos, yaw, -d * 0.84), d * 0.68)
       focus = v(pos, 0.72)
+    } else if (s.riding && s.camera === 3) {
+      eye = v(s, 2.69)
+      focus = v(ahead(s, heading + yaw, 10), 2.69 - 10 * Math.tan(0.071 + pitch))
+      camera.fov = portrait ? (s.stop === 2 || s.stop === 3 ? 98 : 81) : 65
+      bike.root.visible = shade.visible = false
     } else if (helmet) {
       const h = s.heading
       eye = v(ahead(s, h, -0.18), 1.52)
@@ -242,7 +273,7 @@ function setup(canvas) {
     shade.rotation.y = bike.root.rotation.y
     shade.rotation.x = -Math.PI / 2 + bike.root.rotation.x
     bike.update(s, company, anim, Math.round(Math.abs(s.velocity) * 3.6), time)
-    rider.root.visible = s.riding && s.camera !== 2
+    rider.root.visible = s.riding && s.camera < 2
     rider.root.position.copy(v(s, base))
     rider.root.rotation.order = 'YXZ'
     rider.root.rotation.x = bike.root.rotation.x

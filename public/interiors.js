@@ -1,6 +1,6 @@
-import { box, ball, group, tube, sign } from './geometry.js?v=5'
-import { person } from './models.js?v=5'
-import { doors } from './world.js?v=5'
+import { box, ball, group, tube, sign } from './geometry.js?v=6'
+import { person } from './models.js?v=6'
+import { doors } from './world.js?v=6'
 
 const wood = 0x99513a,
   trim = 0x372936,

@@ -1,7 +1,8 @@
-import { config } from './settings.js?v=5'
-import { finish } from './lighting.js?v=5'
+import { landmarks } from './frontage.js?v=6'
+import { config } from './settings.js?v=6'
+import { finish } from './lighting.js?v=6'
 import * as T from './three/three.module.min.js'
-import { Batch, texture } from './geometry.js?v=5'
+import { Batch, texture } from './geometry.js?v=6'
 import data from './ankara.js?v=3'
 
 const photos = new Map()
@@ -14,6 +15,9 @@ export function photo(file) {
         'asfalt.webp': '#84807b',
         'asfalt-normal.webp': '#8080ff',
         'parke.webp': '#928982',
+        'kaldirim.webp': '#87817b',
+        'acik.webp': '#93bcea',
+        'kapali.webp': '#b2bbcc',
         'vitrin.webp': '#384048',
       }[file] || '#cbc9c6'
     g.fillRect(0, 0, 2, 2)
@@ -33,7 +37,16 @@ export function photo(file) {
   return tex
 }
 
-for (const file of ['asfalt.webp', 'parke.webp', 'pencere.webp', 'vitrin.webp', 'cinar.webp'])
+for (const file of [
+  'asfalt.webp',
+  'parke.webp',
+  'pencere.webp',
+  'vitrin.webp',
+  'cinar.webp',
+  'kaldirim.webp',
+  'acik.webp',
+  'kapali.webp',
+])
   photo(file)
 if (config.quality >= 2) photo('asfalt-normal.webp')
 
@@ -53,7 +66,7 @@ export function frame(batch, x, z, angle) {
       at(u - w / 2, y + h / 2, v),
     ]
   }
-  return { block, face }
+  return { block, face, at }
 }
 function image(batch, points, u, v, w, h, color = 0xffffff) {
   for (const i of [0, 1, 2, 0, 2, 3])
@@ -197,9 +210,25 @@ function facades(id, parts, batch, glass, labels) {
       [xx, zz] = ring[(edge + 1) % ring.length]
     const len = Math.hypot(xx - x, zz - z),
       angle = Math.atan2(zz - z, x - xx)
+    const mid = frame(batch, (x + xx) / 2, (z + zz) / 2, angle)
+    landmarks(batch, labels, mid, id, edge)
     const along = ([a, b]) => ((a - x) * (xx - x) + (b - z) * (zz - z)) / len
     const faces = items.filter((f) => !f.plaque).sort((a, b) => along(a.pt) - along(b.pt))
     for (const [i, f] of faces.entries()) {
+      if (id === 1336 && edge === 10 && f.type >= 0) continue
+      if (id === 613 && edge === 1 && f.name === 'Vodafone') {
+        shop(
+          glass,
+          labels,
+          frame(batch, x + (xx - x) * 0.751, z + (zz - z) * 0.751, angle),
+          9.44,
+          f.name,
+          f.type,
+          id,
+          false,
+        )
+        continue
+      }
       const center = along(f.pt)
       const left = i ? (center - along(faces[i - 1].pt)) / 2 : center
       const right = i + 1 < faces.length ? (along(faces[i + 1].pt) - center) / 2 : len - center
@@ -210,6 +239,18 @@ function facades(id, parts, batch, glass, labels) {
       if (residential) entrance(labels, front, width, title, id)
       else shop(glass, labels, front, width, f.name, f.type, id + i, f.active)
     }
+    if (id === 934 && edge === 4) shop(glass, labels, mid, 6.83, 'D&P', 2, id, false)
+    if (id === 614 && edge === 1)
+      shop(
+        glass,
+        labels,
+        frame(batch, x + (xx - x) * 0.275, z + (zz - z) * 0.275, angle),
+        7.53,
+        'Moda',
+        2,
+        id,
+        false,
+      )
     let last = -2,
       row = 0
     for (const f of items.filter((f) => f.plaque).sort((a, b) => along(a.pt) - along(b.pt))) {

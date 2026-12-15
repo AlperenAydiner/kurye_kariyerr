@@ -28,6 +28,8 @@ export const cars = [
   'Renault Megane',
   'Toyota Corolla',
   'Dacia Duster',
+  'Fiat Doblò',
+  'Egea Taksi',
 ]
 export const climates = {
   random: 'Rastgele',
@@ -46,7 +48,11 @@ export const defaults = {
   traffic: 2,
   crowd: 2,
   car: -1,
+  drive: 'stick',
   steering: 1,
+  look: 'free',
+  sensitivity: 1,
+  center: true,
   trees: true,
   stalls: true,
   landmark: true,

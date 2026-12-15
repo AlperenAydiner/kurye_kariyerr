@@ -1,7 +1,6 @@
 import * as T from './three/three.module.min.js'
-import { texture, Batch, group } from './geometry.js?v=5'
-import { config } from './settings.js?v=5'
-import ridges from './ridges.js?v=5'
+import { texture, Batch, group } from './geometry.js?v=6'
+import { config } from './settings.js?v=6'
 
 const hash = (n) => Math.abs(Math.sin(n * 31.7) * 14712.7) % 1
 export const quality = [
@@ -52,7 +51,7 @@ export function reflect(scene) {
   }
 }
 
-const plates = texture(256, 384, (g) => {
+const plates = texture(256, 576, (g) => {
   for (const [i, t] of [
     '06 AR 216',
     '06 LH 453',
@@ -60,6 +59,8 @@ const plates = texture(256, 384, (g) => {
     '06 MV 718',
     '06 DD 578',
     '06 NR 329',
+    '06 BD 174',
+    '06 T 4231',
   ].entries()) {
     g.fillStyle = '#f8f8f1'
     g.fillRect(0, i * 64, 256, 64)
@@ -72,6 +73,12 @@ const plates = texture(256, 384, (g) => {
     g.font = 'bold 48px Arial'
     g.fillText(t, 32, i * 64 + 50, 216)
   }
+  g.fillStyle = '#ffbf16'
+  g.fillRect(0, 512, 256, 64)
+  g.fillStyle = '#191919'
+  g.font = '900 53px Arial'
+  g.textAlign = 'center'
+  g.fillText('TAKSİ', 128, 565, 236)
 })
 // One shared shader for the storefronts, apartment glazing, vehicle finish and wet road.
 export function finish(mat, kind) {
@@ -127,40 +134,94 @@ export function finish(mat, kind) {
   return wet
 }
 
+// Build three staggered rings once, including side walls and rooftop service rooms.
+// The backdrop follows the camera so the full playable area stays inside it.
 export function skyline(scene) {
   const root = group(scene)
-  const batch = new Batch()
-  const colors = [0x9faeba, 0x84969e, 0x83938e]
-  for (const [k, layer] of ridges.entries()) {
-    const at = (i, y) => {
-      const a = (i * Math.PI * 2) / layer.length,
-        d = 680 - 45 * k
-      return [Math.sin(a) * d, y, -Math.cos(a) * d]
-    }
-    const top = (i) => layer[i % layer.length] * 0.00016 * (680 - 45 * k) + 12 - k * 5
-    for (let i = 0; i < layer.length; i++) {
-      batch.quad(at(i, -65), at(i + 1, -65), at(i + 1, top(i + 1)), at(i, top(i)), colors[k])
-      if (k === 2 && config.quality > 0) {
-        const [x, , z] = at(i, 0),
-          h = 9 + hash(i) * 15
-        batch.block(
-          x,
-          Math.min(4, top(i) - 10),
-          z,
-          5 + hash(i + 71) * 7,
-          h,
-          6,
-          [0x9e9d93, 0x858b8a, 0xb3a999, 0x95999b][i % 4],
-          (-i * Math.PI) / 256,
-        )
+  const panes = texture(192, 192, (g) => {
+    g.fillStyle = '#fff'
+    g.fillRect(0, 0, 192, 192)
+    for (let i = 0; i < 6; i++)
+      for (let j = 0; j < 6; j++) {
+        const x = i * 32,
+          y = j * 32
+        g.fillStyle = ['#536377', '#253b52', '#94a6aa', '#ebdcca'][Math.floor(hash(i * 17 + j) * 3.25)]
+        g.fillRect(x + 6, y + 7, 18, 15)
+        g.fillStyle = '#dad3c9'
+        g.fillRect(x + 17, y + 7, 2, 15)
+        g.fillStyle = '#b4b5b3'
+        g.fillRect(x, y + 28, 32, 3)
       }
+  })
+  panes.wrapS = panes.wrapT = T.RepeatWrapping
+  const layers = []
+  for (let k = 0; k < 3; k++) {
+    const batch = new Batch()
+    const d = 665 - k * 72,
+      n = 152 - k * 15,
+      span = (Math.PI * 2 * d) / n
+    for (let i = 0; i < n; i++) {
+      const seed = i + 211 * k,
+        a = ((i + k * 0.41) * Math.PI * 2) / n
+      const r = d - hash(seed + 17) * 26
+      const w = span * (0.76 + 0.54 * hash(seed + 60)),
+        depth = w * 0.63
+      const h =
+        13 +
+        (2 - k) * 8 +
+        hash(seed + 401) * 23 +
+        (hash(seed + 33) > 0.89 ? 17 : 0) +
+        9 * Math.sin(a * 7)
+      const at = (x, y, z) => [
+        Math.sin(a) * (r + z) + Math.cos(a) * x,
+        y,
+        -Math.cos(a) * (r + z) + Math.sin(a) * x,
+      ]
+      const col = [0xb0a99e, 0x958e8a, 0x94a1ae, 0xbabbbc, 0xada095, 0x76818d][
+        Math.floor(hash(seed + 43) * 6)
+      ]
+      const side = [0x7d8694, 0x827e7d, 0x9e9588][i % 3]
+      const face = (l, b, u, v, c) =>
+        batch.quad(
+          at(l, -72, b),
+          at(u, -72, v),
+          at(u, h, v),
+          at(l, h, b),
+          c,
+          Math.hypot(u - l, v - b) / 18,
+          (h + 72) / 18,
+        )
+      face(-w / 2, 0, w / 2, 0, col)
+      for (const sign of [-1, 1]) face((w / 2) * sign, 0, (w / 2) * sign, depth, side)
+      if (i % 3) batch.block(...at(0, h + 1.47, depth * 0.6), w * 0.43, 3, depth * 0.52, side, -a)
+      batch.block(...at(0, h, depth * 0.5), w + 0.75, 0.96, depth + 0.82, side, -a)
     }
+    const mat = new T.MeshBasicMaterial({
+      map: panes,
+      side: T.DoubleSide,
+      vertexColors: true,
+      fog: false,
+    })
+    const haze = { value: 0.4 },
+      tint = { value: new T.Color() }
+    mat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, { haze, tint })
+      shader.fragmentShader =
+        'uniform float haze;uniform vec3 tint;\n' +
+        shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          'outgoingLight=mix(outgoingLight,tint,haze);\n#include <opaque_fragment>',
+        )
+    }
+    batch.build(root, mat, false, false)
+    layers.push({ haze, tint })
   }
-  const mat = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true, fog: false })
-  batch.build(root, mat, false, false)
-  return (s, camera) => {
-    root.visible = s.scene === 'city' && (s.weather === 'clear' || s.weather === 'clouds')
+  return (s, camera, fog, density) => {
+    root.visible = s.scene === 'city' && s.weather !== 'fog'
     root.position.copy(camera.position)
-    mat.color.set(s.weather === 'clouds' ? 0xd8dce1 : 0xffffff)
+    layers.forEach(({ haze, tint }, i) => {
+      tint.value.set(fog)
+      haze.value = Math.min(0.98, 0.56 - i * 0.15 + density * 55)
+    })
   }
 }

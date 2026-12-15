@@ -973,3 +973,146 @@ small {
 #stick:active div {
   background: #ff833f;
 }
+#game.tour .hud button:not(:first-child),
+#game.tour #mapButton {
+  display: none;
+}
+#game.tour #objective {
+  left: 50%;
+  top: var(--top);
+  transform: translateX(-50%);
+  text-align: center;
+  max-width: 56%;
+  width: auto;
+  white-space: nowrap;
+}
+#game.tour #camera {
+  top: var(--top);
+  right: var(--right);
+}
+#game.tour #stick:not(:active) {
+  opacity: 0.53;
+}
+#game.tour #actions #action {
+  font-size: clamp(16px, 4.6vmin, 22px);
+  min-width: 0;
+  padding: 12px 14px;
+}
+@media (max-width: 355px) {
+  #game.tour #actions #action {
+    padding: 10px 8px;
+  }
+}
+
+#game {
+  --key: clamp(56px, 16vmin, 82px);
+  --offset: calc(var(--bottom) + 1.3vh);
+}
+#pedals,
+#arrows {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  bottom: var(--offset);
+  gap: clamp(6px, 2vmin, 14px);
+}
+#arrows {
+  left: var(--left);
+}
+#pedals {
+  right: var(--right);
+}
+#arrows button,
+#pedals button {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  width: var(--key);
+  height: calc(var(--key) * 1.09);
+  background: linear-gradient(#202b40c9, #0b1224de);
+  border: 1.5px solid #ffffffa8;
+  box-shadow:
+    0 4px 0 #090b1499,
+    inset 0 2px 1px #ffffff25;
+  border-radius: 18px;
+}
+#arrows svg {
+  height: 55%;
+  width: 55%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+#pedals button {
+  flex-direction: column;
+  gap: 7px;
+  font: clamp(16px, 4.5vmin, 21px) Race;
+  height: calc(var(--key) * 1.25);
+  color: #ffb2a5;
+}
+#pedals #gas {
+  height: calc(var(--key) * 1.61);
+  color: #ffdb61;
+}
+#pedals button::before {
+  content: '';
+  width: 58%;
+  height: 42%;
+  background: repeating-linear-gradient(0deg, currentColor 0 3px, transparent 3px 8px);
+  opacity: 0.74;
+  border-radius: 4px;
+}
+#arrows button.down,
+#pedals button.down#gas,
+#pedals button.down#brake {
+  background: #ff782b;
+  color: #131622;
+  border-color: #ffd597;
+  transform: translateY(3px);
+}
+#pedals button.down#brake {
+  background: #cf3030;
+  color: #fff;
+}
+#game[data-drive='split'] #stick {
+  bottom: var(--offset);
+  width: calc(2 * var(--key));
+  height: var(--key);
+  border-radius: 99px;
+}
+#game[data-drive='split'] #stick div {
+  height: 84%;
+}
+#game:is([data-drive='split'], [data-drive='arrows']) #actions {
+  bottom: calc(var(--offset) + var(--key) * 1.61 + 14px);
+  right: var(--right);
+  gap: 8px;
+}
+@media (orientation: landscape) {
+  #game:is([data-drive='split'], [data-drive='arrows']) #actions {
+    right: calc(var(--right) + var(--key) * 2.12 + 20px);
+    bottom: var(--offset);
+  }
+  #game:is([data-drive='split'], [data-drive='arrows']) #action {
+    min-height: 42px;
+    min-width: 112px;
+    font-size: 18px;
+  }
+  #game:is([data-drive='split'], [data-drive='arrows']) #speed {
+    left: calc(var(--left) + var(--key) * 2.12 + 23px);
+    transform: none;
+  }
+}
+@media (max-height: 540px) and (max-width: 700px) {
+  #game:is([data-drive='split'], [data-drive='arrows']) #speed {
+    left: calc(var(--left) + var(--key));
+    bottom: calc(var(--offset) + var(--key) * 1.17 + 8px);
+    transform: translateX(-50%);
+  }
+}

@@ -1,15 +1,16 @@
-import { streetWall } from './avenue.js?v=5'
-import { finish, quality } from './lighting.js?v=5'
-import { photo, streetDetails, signals } from './streets.js?v=5'
+import { decorations, avenueLamp } from './boulevard.js?v=6'
+import { streetWall } from './avenue.js?v=6'
+import { finish, quality } from './lighting.js?v=6'
+import { photo, streetDetails, signals } from './streets.js?v=6'
 import * as T from './three/three.module.min.js'
 import data from './ankara.js?v=3'
-import { config } from './settings.js?v=5'
+import { config, cars } from './settings.js?v=6'
 import land from './relief.js?v=4'
-import { height, grade } from './terrain.js?v=5'
-import { landscape, furniture, landmark } from './district.js?v=5'
-import { scenery, infill, streetObstacle } from './world.js?v=5'
-import { Batch, group, box, sign, texture } from './geometry.js?v=5'
-import { places, obstructed, point, distance, bearing, ahead } from './world.js?v=5'
+import { height, grade } from './terrain.js?v=6'
+import { landscape, furniture, landmark } from './district.js?v=6'
+import { scenery, infill, streetObstacle } from './world.js?v=6'
+import { Batch, group, box, sign, texture } from './geometry.js?v=6'
+import { places, obstructed, point, distance, bearing, ahead } from './world.js?v=6'
 
 const plaster = [0xffd8a6, 0xfff0d9, 0xf2b89d, 0xe0e2d7, 0xfdcf83, 0xb8d4c8, 0xe8c8ba, 0xfaf3e2]
 const paint = [0xb54528, 0x868c77, 0x98402d, 0x95382b, 0x45475a]
@@ -17,11 +18,13 @@ const bark = 0x474749
 const random = (n) => Math.abs(Math.sin(n * 33.827) * 5382.52) % 1
 function plant(batch, x, z, k, h) {
   // Trim the road-facing half, leaving the trunk on the collision point.
+  const main = z > 350 && z < 800 && Math.abs(x - 608.92 - 0.3 * (z - 708.53)) < 14
+  if (main) k *= 0.97 + random(x) * 0.34
   const dx = Math.sin(h),
     dz = -Math.cos(h)
   for (const a of config.quality > 0 ? [h, h + Math.PI / 3, h - Math.PI / 3] : [h, h + Math.PI / 2]) {
-    const u = 3.55 * k * Math.cos(a),
-      v = 3.55 * k * Math.sin(a)
+    const u = (main ? 4.28 : 3.55) * k * Math.cos(a),
+      v = (main ? 4.28 : 3.55) * k * Math.sin(a)
     const px = x + dx * 0.33,
       pz = z + dz * 0.33
     const l = Math.abs(u * dx + v * dz) > 1 ? 0.63 : 1
@@ -30,7 +33,7 @@ function plant(batch, x, z, k, h) {
       [px + u * l, -0.12, pz + v * l],
       [px + u * l, 7.45 * k, pz + v * l],
       [px - u * l, 7.45 * k, pz - v * l],
-      0xffffff,
+      main ? [0xffcf8d, 0xebf2d8, 0xd8e5be, 0xffcf7c, 0xf4ebcc][Math.floor(random(z) * 5)] : 0xffffff,
     )
   }
 }
@@ -42,8 +45,12 @@ function car(batch, x, z, angle, color, model) {
     [1.02, 0.99, 1.105, 1.43, -0.49, 0.88],
     [0.995, 0.99, 1.1, 1.435, -0.61, 0.9],
     [1.03, 1.06, 1.04, 1.61, -0.58, 1.65],
+    [1, 1.035, 1.026, 1.769, -0.78, 1.87],
+    [1, 1, 1.08, 1.47, -0.56, 1.04],
   ][model]
-  const hatch = model === 2 || model === 5
+  const van = model === 6,
+    taxi = model === 7
+  const hatch = model === 2 || model === 5 || van
   const c = Math.cos(angle),
     s = Math.sin(angle)
   function part(u, h, v, w, t, d, col) {
@@ -111,24 +118,46 @@ function car(batch, x, z, angle, color, model) {
   part(0, 0.288, 2.09, 1.44, 0.105, 0.054, 0x20232a)
   part(0, 0.764, 2.058, 0.125, 0.076, 0.041, 0xc4c6c8)
   part(0, 0.525, 2.124, 0.566, 0.173, 0.041, 0x1f242b)
-  for (let i = 0; i < 2; i++) {
-    const dir = i ? 1 : -1
+  // The last row of the shared plate texture carries the taxi roof sign.
+  function lettering(points, row) {
+    for (const j of [0, 1, 2, 0, 2, 3])
+      batch.vertex(
+        points[j],
+        0xfbfdfc,
+        2 + (j === 1 || j === 2 ? 0.995 : 0.005),
+        1 - (row + (j > 1 ? 0.03 : 0.97)) / 9,
+      )
+  }
+  for (const dir of [-1, 1]) {
     const points = [
       at(-dir * 0.26, 0.465, dir * 2.15),
       at(dir * 0.26, 0.465, dir * 2.15),
       at(dir * 0.26, 0.585, dir * 2.15),
       at(-dir * 0.26, 0.585, dir * 2.15),
     ]
-    // Reserve U > 1 for the six-row plate atlas.
-    for (const j of [0, 1, 2, 0, 2, 3])
-      batch.vertex(
-        points[j],
-        0xfbfdfc,
-        2 + (j === 1 || j === 2 ? 0.995 : 0.005),
-        1 - (model + (j > 1 ? 0.03 : 0.97)) / 6,
-      )
+    lettering(points, model)
   }
-
+  if (van) {
+    part(0, 1.344, 1.94, 0.04, 0.84, 0.089, color)
+    part(0, 1.72, 1.895, 1.33, 0.08, 0.119, color)
+    part(0, 0.91, 2.015, 1.46, 0.076, 0.054, 0x20232a)
+    for (const k of [-1, 1]) {
+      part(k * 0.905, 0.565, 0.041, 0.046, 0.091, 2.14, 0x23262b)
+      part(k * 0.708, 1.305, 1.928, 0.116, 0.726, 0.071, 0xaa1821)
+      part(k * 0.708, 1.443, 1.931, 0.12, 0.086, 0.075, 0xe8dfcf)
+      part(k * 0.563, roof + 0.077, 0.56, 0.073, 0.071, 2.26, 0x393938)
+    }
+  }
+  if (taxi) {
+    part(0, roof + 0.07, 0.04, 0.53, 0.051, 0.229, 0x2a2620)
+    part(0, roof + 0.153, 0.04, 0.467, 0.135, 0.194, 0xffbf16)
+    for (const k of [-1, 1]) {
+      for (let i = 0; i < 14; i++)
+        part(k * 0.918, 0.692 + (i % 2) * 0.061, -0.83 + i * 0.128, 0.022, 0.057, 0.122, 0x212129)
+      const corner = (u, v) => at(k * u, roof + v, 0.04 + k * 0.102)
+      lettering([corner(-0.22, 0.093), corner(0.22, 0.093), corner(0.22, 0.21), corner(-0.22, 0.21)], 8)
+    }
+  }
   part(0, 0.785, -2.098, 1.25, 0.032, 0.036, 0xbac1c8)
   part(0, 0.77, -2.13, model === 0 ? 0.24 : 0.12, 0.098, 0.045, model === 1 ? 0xa41924 : 0xc6c5c3)
   if (model === 3) part(0, 0.75, 2.116, 1.44, 0.062, 0.04, 0xbb1113)
@@ -179,8 +208,9 @@ function car(batch, x, z, angle, color, model) {
     }
   }
 }
-function buildRoad(ground, side, decor, road, index, tile, paving) {
+function buildRoad(ground, side, decor, road, index, tile, paving, slabs) {
   const [name, width, mode, line] = road
+  const avenue = name.includes('Aşkabat')
   for (let i = 1; i < line.length; i++) {
     const [x, z] = line[i - 1],
       [x2, z2] = line[i]
@@ -205,47 +235,76 @@ function buildRoad(ground, side, decor, road, index, tile, paving) {
     // Keep each pavement on its side of the road. Narrow ribbons also follow
     // the height grid at crests without projecting a wide slab over the asphalt.
     for (const sign of [-1, 1]) {
-      strip(paving, 2.76, -0.044, 0xffffff, sign * (width / 2 + 1.32))
-      strip(paving, 3.75, -0.082, 0xeee9e3, sign * (width / 2 + 4.5))
+      strip(avenue ? slabs : paving, 2.76, -0.044, 0xffffff, sign * (width / 2 + 1.32))
+      strip(avenue ? slabs : paving, 3.75, -0.082, 0xeee9e3, sign * (width / 2 + 4.5))
     }
     const lanes = Math.ceil(width / 4)
     for (let i = 0; i < lanes; i++) {
       const offset = width * ((i + 0.5) / lanes - 0.5)
-      strip(ground, width / lanes, 0, 0xa7a8ae, offset, -width * 0.22, length + width * 0.22)
+      strip(
+        ground,
+        width / lanes,
+        0,
+        avenue ? 0xe2e6ed : 0xa7a8ae,
+        offset,
+        -width * 0.22,
+        length + width * 0.22,
+      )
     }
     if (width < 5) continue
     for (const s of [-1, 1]) {
-      if (length > 9) strip(side, 0.105, 0.042, 0xe7dcbe, s * (width / 2 - 0.18), 3, length - 3)
-      for (let d = 9; d < length - 6; d += 13) {
+      if (!avenue && length > 9)
+        strip(side, 0.105, 0.042, 0xe7dcbe, s * (width / 2 - 0.18), 3, length - 3)
+      for (let d = avenue ? 6 : 9; d < length - 5; d += avenue ? 6.3 : 13) {
         const seed = Math.floor(random(x * 3 + z + d + s) * 2001)
 
         const px = x + ux * d,
           pz = z + uz * d
 
-        const carOffset = s * (width / 2 - 0.93)
+        const carOffset = s * (width / 2 - 1.09)
         const cx = px + uz * carOffset,
           cz = pz - ux * carOffset
         if (
           config.traffic &&
-          seed % (mode === 1 ? 5 : 8) < config.traffic &&
-          (width >= 9 || (mode === 1 && width >= 7.9 && s === 1)) &&
-          !places.some((p) => distance(p.curb, point(cx, cz)) < 6)
-        )
+          (avenue
+            ? s === -1 && seed % 10 < [0, 4, 9, 10][config.traffic]
+            : seed % (mode === 1 ? 5 : 8) < config.traffic) &&
+          (avenue || width >= 9 || (mode === 1 && width >= 7.9 && s === 1)) &&
+          !places.some((p) => distance(p.curb, point(cx, cz)) < (avenue ? 3.57 : 6))
+        ) {
+          const type =
+            config.car >= 0 ? config.car : avenue && seed % 4 === 0 ? 6 : Math.floor(seed / 7) % 6
           tile(cx, cz).parked.push([
             cx,
             cz,
             Math.atan2(-ux, -uz),
-            [0xf7f2dc, 0xef3821, 0x677383, 0x226293, 0xe8e5dc, 0xffbf08][seed % 6],
-            config.car < 0 ? Math.floor(seed / 7) % 6 : config.car,
+            type === 6
+              ? 0xf5f5ef
+              : type === 7
+                ? 0xffad0e
+                : avenue
+                  ? [0xdedede, 0xbcbec2, 0x30333c, 0x952731, 0xf2f2ef, 0x606569, 0xf8f6ee][seed % 7]
+                  : [0xf7f2dc, 0xef3821, 0x677383, 0x226293, 0xe8e5dc, 0xffbf08][seed % 6],
+            type,
           ])
+        }
       }
     }
-    if (mode === 1 && width >= 7.9) {
+    if (!avenue && mode === 1 && width >= 7.9) {
       for (let d = 4; d < length - 4; d += 3.8)
         strip(side, 0.085, 0.036, 0xf1bc54, width / 2 - 2.16, d, d + 1.86)
     }
     if ((!mode && width > 6) || width > 9 || name.includes('Aşkabat')) {
-      for (let d = 6; d < length - 7; d += 7) strip(side, 0.13, 0.043, 0xffefc5, 0, d, d + 3)
+      for (let d = 6; d < length - 7; d += 7)
+        strip(
+          side,
+          avenue ? 0.103 : 0.13,
+          0.043,
+          avenue ? 0xbab8a8 : 0xffefc5,
+          avenue ? 1 : 0,
+          d,
+          d + 3,
+        )
     }
     if (length > 24 && width > 6.5 && config.quality > 0) {
       const d = length * 0.55,
@@ -441,7 +500,7 @@ function contactShadows(parent) {
 }
 function traffic(parent, mat, shadows) {
   const lanes = []
-  data.roads.forEach(([, width, mode, line], id) => {
+  data.roads.forEach(([name, width, mode, line], id) => {
     if (mode === 2 || width < 5.6) return
     for (const forward of mode === 1 ? [true] : [true, false]) {
       const route = forward ? line : line.slice().reverse(),
@@ -466,11 +525,12 @@ function traffic(parent, mat, shadows) {
         minY: Math.min(...ys) - 130,
         maxY: Math.max(...ys) + 130,
         seed: id * 2 + Number(forward),
-        offset: mode === 1 ? 0.52 : width * 0.18,
+        avenue: name.includes('Aşkabat'),
+        offset: name.includes('Aşkabat') ? -0.98 : mode === 1 ? 0.52 : width * 0.18,
       })
     }
   })
-  const pool = Array.from({ length: 6 }, (_, i) => {
+  const pool = Array.from({ length: cars.length }, (_, i) => {
     const batch = new Batch()
     car(batch, 0, 0, 0, 0xffffff, i)
     const model = batch.build(parent, mat, true, false)
@@ -481,7 +541,7 @@ function traffic(parent, mat, shadows) {
     parent.add(instances)
     return instances
   })
-  const colors = [0xecece7, 0x334456, 0xd3d5d5, 0x862525, 0x52575c, 0xe3e3dd, 0xe7a41d, 0x192330].map(
+  const colors = [0xecece7, 0x334456, 0xd3d5d5, 0x862525, 0x52575c, 0xe3e3dd, 0xffae0b, 0x192330].map(
     (c) => new T.Color(c),
   )
   const obj = new T.Object3D()
@@ -519,24 +579,31 @@ function traffic(parent, mat, shadows) {
             dz = q.y - p.y
           const lateral = Math.abs(dx * Math.cos(h) + dz * Math.sin(h))
           const forward = dx * Math.sin(h) - dz * Math.cos(h)
-          if (lateral < 1.67 && forward >= 0) speed *= Math.min(1, Math.max(0, (forward - 4.25) / 6))
+          const follow = q === s && s.riding && s.camera < 2 && Math.cos(s.heading - h) > 0.7
+          const gap = follow ? (s.camera === 1 ? 11.6 : 8.6) : 4.25
+          if (lateral < 1.67 && forward >= 0) speed *= Math.min(1, Math.max(0, (forward - gap) / 6))
+          if (follow && lateral < 1.55 && forward > 0 && forward < gap - 0.6) visible = false
           if (lateral < 1.55 && Math.abs(forward) < 3.2) visible = false
         }
         movements.set(id, { time, t, speed })
-        if (visible) candidates.push({ p, h, range, id: l.seed * 19 + i })
+        if (visible) candidates.push({ p, h, range, avenue: l.avenue, id: l.seed * 19 + i })
       }
     }
     const shown = []
-    for (const { p, h, id } of candidates.sort((a, b) => a.range - b.range)) {
+    for (const { p, h, id, avenue } of candidates.sort((a, b) => a.range - b.range)) {
       if (shown.length >= config.traffic * 12) break
       if (shown.some((v) => distance(p, v) < 4.7)) continue
-      const type = config.car < 0 ? id % 6 : config.car
+      const type =
+        config.car >= 0 ? config.car : avenue && id % 3 === 1 ? 7 : avenue && id % 3 === 0 ? 6 : id % 6
       const vehicle = pool[type]
       obj.position.set(p.x, height(p.x, p.y) + 0.018, p.y)
       obj.rotation.set(Math.atan(grade(p.x, p.y, h)), -h, 0, 'YXZ')
       obj.updateMatrix()
       vehicle.setMatrixAt(vehicle.count, obj.matrix)
-      vehicle.setColorAt(vehicle.count++, colors[Math.floor(random(id) * colors.length)])
+      vehicle.setColorAt(
+        vehicle.count++,
+        type === 7 ? colors[6] : type === 6 ? colors[0] : colors[Math.floor(random(id) * 6)],
+      )
       shadows.stamp(p.x, p.y, h)
       shown.push(p)
     }
@@ -739,6 +806,7 @@ function roadChunks(city, batch, material) {
 export function cityScene(parent) {
   const city = group(parent)
   const ground = new Batch(),
+    slabs = new Batch(),
     paving = new Batch(),
     side = new Batch(),
     tiles = new Map()
@@ -759,6 +827,7 @@ export function cityScene(parent) {
 
   const trees = new T.MeshBasicMaterial({
     map: photo('cinar.webp'),
+    vertexColors: true,
     side: T.DoubleSide,
     alphaTest: 0.42,
     color: 0x91ad9b,
@@ -777,7 +846,25 @@ export function cityScene(parent) {
     outer = outskirts(city, facade, mat)
   if (config.landmark) landmark(city, mat)
   for (const p of scenery) tile(p.x, p.y).items.push(p)
-  data.roads.forEach((road, index) => buildRoad(ground, side, detail, road, index, tile, paving))
+  data.roads.forEach((road, index) => buildRoad(ground, side, detail, road, index, tile, paving, slabs))
+  const wave = decorations(city, mat)
+  const slabMap = photo('kaldirim.webp')
+  for (let i = 0; i < slabs.pos.length; i += 3) {
+    const x = slabs.pos[i],
+      z = slabs.pos[i + 2]
+    slabs.uv[(i / 3) * 2] = (x * 0.955 - z * 0.298) / 3.2
+    slabs.uv[(i / 3) * 2 + 1] = (x * 0.298 + z * 0.955) / 3.2
+  }
+  const stone = roadChunks(
+    city,
+    slabs,
+    new T.MeshLambertMaterial({
+      map: slabMap,
+      side: T.DoubleSide,
+      color: new T.Color(1.38, 1.66, 2.13),
+      vertexColors: true,
+    }),
+  )
   signals(detail, side)
   for (const stop of data.stops) tile(stop[0], stop[1]).stops.push(stop)
   const pavers = photo('parke.webp')
@@ -836,6 +923,8 @@ export function cityScene(parent) {
     update(s, time) {
       showGround(s)
       roads(s)
+      stone(s)
+      wave(time)
       markings(s)
       sidewalks(s)
       outer(s)
@@ -882,7 +971,10 @@ export function cityScene(parent) {
             else if (p.kind === 'tree') shadows.stamp(p.x, p.y, p.h, 0.49, 0.27)
           }
         if (root.visible && t.detail) {
-          for (const p of t.items) furniture(t.detail, t.foliage, plant, p)
+          for (const p of t.items) {
+            if (p.kind === 'arc') avenueLamp(t.detail, p.x, p.y, p.h)
+            else furniture(t.detail, t.foliage, plant, p)
+          }
           const parking = new Batch()
           for (const args of t.parked) car(parking, ...args)
           parking.build(root, autoPaint)

@@ -240,7 +240,8 @@ button,
     align-items: center;
     justify-content: space-between;
     background-image:
-      linear-gradient(0deg, #020914f5 0%, #020914a6 10%, transparent 32%), url(ankara-mobile.webp?v=2);
+      linear-gradient(0deg, #020914f5 0%, #020914a6 10%, transparent 32%),
+      url(ankara-mobile.webp?v=2);
     background-position: center 81%;
   }
   .brand {
@@ -353,7 +354,8 @@ button,
   scrollbar-width: thin;
 }
 header {
-  background: repeating-linear-gradient(-60deg, transparent 0 13px, #ffffff20 13px 19px), var(--gold);
+  background:
+    repeating-linear-gradient(-60deg, transparent 0 13px, #ffffff20 13px 19px), var(--gold);
   margin: 0 -18px 16px;
   padding: 12px 14px 12px 18px;
   display: flex;
@@ -1170,5 +1172,75 @@ small {
     right: 0;
     left: auto;
     transform: none;
+  }
+}
+
+#game.incident > :not(#world, .hud, #caseHud),
+#game.incident .hud button:not(:first-child) {
+  display: none;
+}
+#caseHud {
+  position: absolute;
+  left: 50%;
+  bottom: var(--bottom);
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - var(--left) - var(--right)));
+  padding: 16px 18px;
+  border: 1px solid #ffffff29;
+  background: linear-gradient(145deg, #121827fa, #0b101ef2);
+  color: #fff;
+  border-radius: 18px;
+  box-shadow: 0 6px 32px #0005;
+  pointer-events: none;
+}
+#caseNumber {
+  font-size: 12px;
+  color: #ffcb38;
+  text-transform: uppercase;
+  letter-spacing: 1.6px;
+}
+#caseTitle {
+  margin: 5px 0;
+  font: 30px/1 Race;
+}
+#caseDetail {
+  white-space: pre-line;
+  font-size: 15px;
+  line-height: 1.32;
+  margin: 5px 0 0;
+  color: #e2e8f2;
+}
+#caseNext {
+  margin-top: 14px;
+  color: #171920;
+  background: var(--gold);
+  border-radius: 10px;
+  width: 100%;
+  min-height: 46px;
+  pointer-events: auto;
+}
+#countdown {
+  display: block;
+  font: 44px/1 Race;
+  color: var(--gold);
+  margin-top: 5px;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #caseHud {
+    left: auto;
+    right: var(--right);
+    transform: none;
+    width: min(36vw, 320px);
+    padding: 12px;
+  }
+  #caseTitle {
+    font-size: 24px;
+  }
+  #caseDetail {
+    font-size: 13px;
+  }
+  #caseNext {
+    min-height: 40px;
+    margin-top: 9px;
   }
 }

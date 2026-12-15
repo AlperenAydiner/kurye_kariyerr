@@ -1,5 +1,5 @@
 import data from './ankara.js?v=3'
-import { islands } from './surfaces.js?v=7'
+import { islands } from './surfaces.js?v=8'
 
 const roads = new Map(),
   controls = new Map(),
@@ -21,6 +21,7 @@ for (const [name, width, mode, line] of data.roads) {
     if (len < 0.1) continue
     const h = Math.atan2(dx, -dy)
     const seg = {
+      name,
       x: a[0],
       y: a[1],
       dx,

@@ -19,7 +19,15 @@ export const bikes = [
     style: 'naked',
   },
   { name: 'Honda Dio', speed: 72, accel: 5.1, cost: 250, level: 1, color: 0x22b8b1, style: 'dio' },
-  { name: 'Yamaha R25', speed: 165, accel: 8.7, cost: 1950, level: 6, color: 0x2342de, style: 'sport' },
+  {
+    name: 'Yamaha R25',
+    speed: 165,
+    accel: 8.7,
+    cost: 1950,
+    level: 6,
+    color: 0x2342de,
+    style: 'sport',
+  },
 ]
 export const cars = [
   'Fiat Egea',
@@ -53,7 +61,8 @@ export const defaults = {
   assist: true,
   look: 'free',
   sensitivity: 1,
-  center: true,
+  center: false,
+  cameraRevision: 2,
   trees: true,
   stalls: true,
   landmark: true,
@@ -67,7 +76,9 @@ export const defaults = {
 }
 export const config = { ...defaults }
 try {
-  Object.assign(config, JSON.parse(localStorage.getItem(optionsKey)))
+  const stored = JSON.parse(localStorage.getItem(optionsKey))
+  Object.assign(config, stored)
+  if (stored?.cameraRevision !== defaults.cameraRevision) config.center = false
 } catch {}
 export const starts = [
   ['7. Cadde', 608.92, 708.53, -0.318],

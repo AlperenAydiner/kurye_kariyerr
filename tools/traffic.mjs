@@ -1,8 +1,8 @@
-import { scenery, valid, shops, spawn, route, ahead, distance } from '../public/world.js?v=7'
-import { raised, kerb, fences, blockedGap, islands } from '../public/surfaces.js?v=7'
-import { nearby, body, hits, parked, parkedAt } from '../public/contacts.js?v=7'
-import { passable, passAround } from '../public/motion.js?v=7'
-import { roadAt, phase, signs, instruction, permitted, approachRule } from '../public/rules.js?v=7'
+import { scenery, valid, shops, spawn, route, ahead, distance } from '../public/world.js?v=8'
+import { raised, kerb, fences, blockedGap, islands } from '../public/surfaces.js?v=8'
+import { nearby, body, hits, parked, parkedAt } from '../public/contacts.js?v=8'
+import { passable, passAround } from '../public/motion.js?v=8'
+import { roadAt, phase, signs, instruction, permitted, approachRule } from '../public/rules.js?v=8'
 import assert from 'node:assert/strict'
 assert(parked.length > 100)
 for (const [x, y] of parked) assert(parkedAt(x, y) && !valid('city', x, y))

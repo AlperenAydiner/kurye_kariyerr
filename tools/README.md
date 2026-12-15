@@ -50,3 +50,9 @@ Grafik düzeyi ana menüde Test ayarları → Şehir bölümündedir. Dört düz
 `node tools/traffic.mjs` ile şerit, engel, şerit değiştirme, yaya önceliği, ışık ve DUR kurallarını kontrol edin. `node tools/check.mjs` statik engellerle birlikte tüm teslimat rotalarını tarar. Yol ya da bina verisi değiştiğinde önce `blocks.py` çalıştırılmalıdır.
 
 Trafik ışıklarının konumları ve yaya geçitleri harita verisinden gelir. Işık süreleri, yol öncelikleri ve hız sınırları oyun için tanımlanmıştır. Otomatik sürüşte şerit ve ışık kontrolü açıktır. Manuel sürüşte Test ayarları → Sürüş → Şerit takibi, gaz verirken yönü dengeler. Yön komutu bu yardımı geçersiz kılar.
+
+## Kaza senaryosu
+
+`node tools/incidents.mjs` yaya temasını, farklı yaralanmaları, birden fazla duruşmanın sırasını, beraati ve kayıt sonrası tahliyeyi sınar. Manuel sürüşte yaklaşık 4 km/sa üzerindeki yaya temasları olay başlatır. Otomatik sürüş yayaya yol verir. Hüküm ve yaralanma olasılıkları oyun kurgusudur.
+
+`?senaryo=kaza` bağlantısı kariyere yazmadan ağır bir vakayı canlandırır. Denemede hastane aşamasından mahkemeye geçilebilir. Kariyerde bir oyun günü 90 saniyelik aktif oyun süresidir. Beş dakikalık ceza ise cihaz saatine göre işler. Kayıt, teslimatla birlikte dosyaları ve tahliye zamanını saklar.

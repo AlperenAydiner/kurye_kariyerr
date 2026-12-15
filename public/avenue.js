@@ -1,7 +1,7 @@
-import { apartments, bankElevation } from './frontage.js?v=7'
+import { apartments, bankElevation } from './frontage.js?v=8'
 import data from './ankara.js?v=3'
-import { config } from './settings.js?v=7'
-import { frame } from './streets.js?v=7'
+import { config } from './settings.js?v=8'
+import { frame } from './streets.js?v=8'
 
 // Index all driveable street segments. Check the facade normal against the
 // closest point so courtyard walls keep their cheaper finish.

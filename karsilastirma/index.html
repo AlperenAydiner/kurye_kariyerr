@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>7. Cadde • Kurye Kariyeri</title>
+    <style>
+      @font-face {
+        font-family: Race;
+        src: url(../fonts/barlow-condensed-latin-900-italic.woff2);
+      }
+      @font-face {
+        font-family: Race;
+        src: url(../fonts/barlow-condensed-latin-ext-900-italic.woff2);
+        unicode-range: U+0100-024F;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        color: #fafbff;
+        background: radial-gradient(ellipse at 50% 0, #1c3046, #09111f 75%);
+        margin: 0;
+        display: grid;
+        place-items: center;
+        min-height: 100svh;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(94%, 960px);
+        padding: 24px 0;
+      }
+      header,
+      nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+      }
+      h1 {
+        font:
+          clamp(38px, 6vw, 62px)/1 Race,
+          sans-serif;
+        margin: 8px 0 22px;
+      }
+      strong {
+        color: #ff8949;
+        font-size: 12px;
+        letter-spacing: 0.13em;
+      }
+      a,
+      button {
+        background: #1b2a3f;
+        color: #fff;
+        text-decoration: none;
+        padding: 12px 18px;
+        border-radius: 12px;
+        font: 700 14px system-ui;
+        border: none;
+        cursor: pointer;
+      }
+      a {
+        background: #ff732c;
+        color: #0b1320;
+      }
+      nav {
+        margin-top: 16px;
+        justify-content: center;
+      }
+      button[aria-pressed='true'] {
+        color: #ff9b58;
+        box-shadow: inset 0 0 0 1px #ff8338;
+      }
+      figure {
+        --cut: 43%;
+        position: relative;
+        aspect-ratio: 960/486;
+        overflow: hidden;
+        margin: 0;
+        border-radius: 14px;
+        background: #162532;
+        box-shadow: 0 12px 45px #0003;
+      }
+      img,
+      input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+      }
+      #old {
+        clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+      }
+      i {
+        position: absolute;
+        left: var(--cut);
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: white;
+        transform: translateX(-50%);
+        box-shadow: 0 0 7px #0008;
+      }
+      i:after {
+        content: '‹ ›';
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        font: 700 22px/36px Arial;
+        color: #111e2e;
+        text-align: center;
+        background: #fff;
+        width: 36px;
+        border-radius: 100%;
+        box-shadow: 0 2px 7px #0007;
+      }
+      input {
+        opacity: 0;
+        cursor: ew-resize;
+        touch-action: pan-y;
+      }
+      figure:focus-within {
+        outline: 2px solid #ff984b;
+        outline-offset: 3px;
+      }
+      p {
+        color: #c4cedd;
+        text-align: center;
+        font-size: 14px;
+        margin: 14px auto;
+      }
+      section {
+        display: flex;
+        justify-content: space-between;
+        color: #e8effa;
+        margin: 4px 0 9px;
+        font-weight: 700;
+        font-size: 14px;
+      }
+      @media (max-height: 520px) {
+        main {
+          padding: 8px 0;
+          width: min(94%, 130svh);
+        }
+        h1 {
+          font-size: 22px;
+          margin: 0;
+        }
+        strong,
+        p {
+          display: none;
+        }
+        nav,
+        section {
+          margin: 5px 0;
+        }
+        button,
+        a {
+          padding: 7px 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <strong>KURYE KARİYERİ</strong>
+          <h1>7. Cadde</h1>
+        </div>
+        <a href="../?v=5">Oyuna gir</a>
+      </header>
+      <section><span>Önce</span><span>Sonra</span></section>
+      <figure>
+        <img id="new" src="detailstreet.webp" alt="Yeni grafiklerle 7. Cadde" />
+        <img id="old" src="beforestreet.webp" alt="Önceki grafiklerle 7. Cadde" />
+        <i aria-hidden="true"></i>
+        <input type="range" aria-label="Önceki görüntünün yüzdesi" min="0" max="100" value="43" />
+      </figure>
+      <p>İki sürüm arasında geçiş yapmak için çizgiyi sürükle.</p>
+      <nav>
+        <button data-view="street" aria-pressed="true">Cadde</button
+        ><button data-view="side" aria-pressed="false">Vitrinler</button>
+      </nav>
+    </main>
+    <script>
+      const slider = document.querySelector('input')
+      const figure = document.querySelector('figure')
+      slider.oninput = () => figure.style.setProperty('--cut', slider.value + '%')
+      for (const button of document.querySelectorAll('button'))
+        button.onclick = () => {
+          const view = button.dataset.view
+          document.querySelector('#old').src = 'before' + view + '.webp'
+          document.querySelector('#new').src = 'detail' + view + '.webp'
+          for (const el of document.querySelectorAll('button'))
+            el.setAttribute('aria-pressed', el === button)
+        }
+    </script>
+  </body>
+</html>

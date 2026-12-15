@@ -1,6 +1,6 @@
-import { bikes } from './settings.js?v=4'
+import { config, bikes } from './settings.js?v=5'
 import * as T from './three/three.module.min.js'
-import { box, ball, group, tube, link, mesh, sign } from './geometry.js?v=4'
+import { texture, Batch, box, ball, group, tube, link, mesh, sign } from './geometry.js?v=5'
 const dark = 0x1b1b26,
   denim = 0x24314a,
   white = 0xfff2d7,
@@ -25,10 +25,15 @@ export function person(parent, color, mode = 'pedestrian') {
   if (courier) {
     head.rotation.x = riding ? 0.23 : 0
     ball(head, dark, 0, 0.015, 0, 0.198, 0.226, 0.213)
-    ball(head, jacket, 0, 0.045, 0.006, 0.204, 0.216, 0.216)
-    ball(head, dark, 0, 0.09, 0.015, 0.065, 0.18, 0.226)
+    const shell = new T.MeshStandardMaterial({ color: 0x272a35, metalness: 0.34, roughness: 0.21 })
+    ball(head, shell, 0, 0.045, 0.006, 0.204, 0.216, 0.216)
+    ball(head, jacket, 0, 0.09, 0.015, 0.065, 0.18, 0.226)
     ball(head, glass, 0, 0.008, -0.084, 0.207, 0.133, 0.183)
     ball(head, dark, 0, -0.108, -0.059, 0.183, 0.105, 0.187)
+    for (const k of [-1, 1]) {
+      box(head, 0x11131b, k * 0.076, 0.104, 0.184, 0.049, 0.022, 0.041).rotation.z = k * 0.32
+      box(torso, reflective, k * 0.214, 0.465, 0.071, 0.051, 0.082, 0.059).rotation.z = k * 0.43
+    }
     box(head, reflective, 0, -0.014, 0.217, 0.13, 0.026, 0.008)
     for (const side of [-1, 1]) ball(head, dark, 0.197 * side, 0, 0, 0.024, 0.069, 0.076)
     box(torso, dark, 0, 0.39, 0.126, 0.39, 0.205, 0.081)
@@ -229,6 +234,147 @@ function bodywork(root, paint) {
   return variants
 }
 
+// Rounded polymer mouldings and a separate retroreflective back panel.
+function mould(root, material, x, y, z, w, h, d, r) {
+  const path = new T.Shape()
+  const l = -w / 2 + r,
+    b = -h / 2 + r
+  path.moveTo(l, b - r)
+  path.lineTo(-l, b - r)
+  path.quadraticCurveTo(-l + r, b - r, -l + r, b)
+  path.lineTo(-l + r, -b)
+  path.quadraticCurveTo(-l + r, -b + r, -l, -b + r)
+  path.lineTo(l, -b + r)
+  path.quadraticCurveTo(l - r, -b + r, l - r, -b)
+  path.lineTo(l - r, b)
+  path.quadraticCurveTo(l - r, b - r, l, b - r)
+  const geo = new T.ExtrudeGeometry(path, {
+    depth: d - 0.014,
+    bevelSize: 0.007,
+    bevelThickness: 0.007,
+    bevelSegments: 2,
+    curveSegments: 4,
+  })
+  return mesh(root, geo, material, x, y, z - d / 2 + 0.007)
+}
+
+function cargoPanel(bin) {
+  const map = texture(768, 576, () => {})
+  const panel = mesh(
+    bin,
+    new T.PlaneGeometry(0.617, 0.46),
+    new T.MeshStandardMaterial({ map, roughness: 0.68 }),
+    0,
+    0.277,
+    0.314,
+  )
+  panel.castShadow = false
+  return (company) => {
+    const g = map.image.getContext('2d')
+    g.fillStyle = company.color
+    g.fillRect(0, 0, 768, 576)
+    const light = g.createLinearGradient(0, 0, 0, 576)
+    for (const [p, c] of [
+      [0, '#0009'],
+      [0.07, '#0002'],
+      [0.31, '#ffffff17'],
+      [0.65, '#0001'],
+      [1, '#0006'],
+    ])
+      light.addColorStop(p, c)
+    g.fillStyle = light
+    g.fillRect(0, 0, 768, 576)
+    g.strokeStyle = '#161925a6'
+    g.lineWidth = 6
+    g.beginPath()
+    g.roundRect(34, 39, 700, 484, 38)
+    g.stroke()
+    g.strokeStyle = '#ffffff66'
+    g.lineWidth = 2
+    g.setLineDash([7, 4])
+    g.beginPath()
+    g.roundRect(43, 48, 682, 466, 32)
+    g.stroke()
+    g.setLineDash([])
+    g.font = 'italic bold 115px Barlow, sans-serif'
+    g.textAlign = 'center'
+    g.fillStyle = '#fff'
+    g.shadowBlur = 9
+    g.shadowColor = '#0005'
+    g.fillText(company.name, 384, 292, 610)
+    g.shadowBlur = 0
+    g.font = 'bold 28px Arial'
+    g.fillText('ANKARA    /    06    •    726', 384, 362)
+    g.fillStyle = '#161c24'
+    g.fillRect(4, 416, 760, 77)
+    for (let i = 0; i < 15; i++) {
+      const x = 22 + i * 48
+      g.fillStyle = i % 3 ? '#ece8d6' : '#ffd36c'
+      g.beginPath()
+      g.moveTo(x, 480)
+      g.lineTo(x + 20, 429)
+      g.lineTo(x + 55, 429)
+      g.lineTo(x + 35, 480)
+      g.fill()
+    }
+    map.needsUpdate = true
+  }
+}
+
+function hardware(root, bin) {
+  const metal = new T.MeshStandardMaterial({ color: 0xa7aeb5, metalness: 0.83, roughness: 0.24 })
+  const plastic = new T.MeshStandardMaterial({ color: 0x161921, roughness: 0.42 })
+  const lens = new T.MeshStandardMaterial({ color: 0x8e1216, emissive: 0x620006, roughness: 0.14 })
+  const details = new Batch()
+  for (const k of [-1, 1]) {
+    details.block(0.294 * k, 0.267, 0.316, 0.024, 0.482, 0.028, 0x24232b)
+    details.block(0.244 * k, 0.478, 0.323, 0.062, 0.103, 0.035, 0x171820)
+    details.block(0.244 * k, 0.464, 0.345, 0.042, 0.034, 0.018, 0xc4c2b9)
+    details.block(0.244 * k, 0.462, 0.356, 0.027, 0.014, 0.006, 0x313640)
+    for (const j of [0, 1, 2])
+      details.block(
+        k * 0.325,
+        0.12,
+        -0.16 + 0.16 * j,
+        0.018,
+        0.046,
+        0.116,
+        j === 1 ? 0xffa930 : 0xe1e1dd,
+      )
+    details.block(k * 0.309, 0.114, 0.31, 0.041, 0.142, 0.046, 0x202328)
+    details.block(k * 0.31, 0.115, 0.335, 0.027, 0.068, 0.011, 0xf5d588)
+    link(root, metal, [k * 0.148, 0.763, 0.552], [k * 0.25, 0.922, 0.925], 0.019)
+    const led = mould(root, lens, k * 0.124, 0.748, 0.962, 0.233, 0.098, 0.06, 0.031)
+    led.rotation.z = k * 0.24
+    for (const j of [0, 1])
+      box(root, tail, k * 0.124, 0.736 + j * 0.026, 0.997, 0.175, 0.012, 0.008).rotation.z = k * 0.24
+    box(root, plastic, k * 0.21, 0.676, 0.916, 0.125, 0.059, 0.064)
+    box(root, 0xff9322, k * 0.217, 0.683, 0.952, 0.088, 0.027, 0.017)
+    if (config.quality > 0) {
+      const coil = []
+      for (let i = 0; i <= 80; i++) {
+        const a = (i * Math.PI) / 5
+        coil.push(
+          new T.Vector3(
+            k * 0.151 + 0.04 * Math.cos(a),
+            0.37 + i * 0.0041,
+            0.69 - i * 0.002 + 0.04 * Math.sin(a),
+          ),
+        )
+      }
+      mesh(root, new T.TubeGeometry(new T.CatmullRomCurve3(coil), 86, 0.007, 5, false), metal, 0, 0, 0)
+    }
+  }
+  details.build(bin, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.48 }), true, false)
+  const pipe = link(root, plastic, [0.271, 0.38, 0.921], [0.276, 0.413, 0.995], 0.062)
+  const cap = mesh(root, new T.RingGeometry(0.036, 0.059, 24), metal, 0.276, 0.414, 0.997)
+  cap.quaternion.copy(pipe.quaternion)
+  cap.rotateX(-Math.PI / 2)
+  box(root, plastic, 0, 0.546, 1.007, 0.339, 0.151, 0.024)
+  box(root, 0x1a53a4, -0.142, 0.55, 1.04, 0.028, 0.108, 0.012)
+  box(root, reflective, 0, 0.633, 1.007, 0.084, 0.013, 0.04)
+}
+
 export function motorcycle(parent) {
   const root = group(parent)
   const paint = new T.MeshStandardMaterial({ color: 0xff431b, roughness: 0.25, metalness: 0.23 })
@@ -244,22 +390,56 @@ export function motorcycle(parent) {
       const angle = (i * Math.PI) / 5
       box(wheel, silver, 0, 0, 0, 0.15, 0.023, 0.35).rotation.x = angle
     }
+    if (config.quality > 0) {
+      const tread = new Batch()
+      for (let j = 0; j < 36; j++) {
+        const a = (j * Math.PI) / 18
+        for (const k of [-1, 1]) {
+          const x = 0.024 * k,
+            y = 0.323 * Math.cos(a),
+            z = 0.323 * Math.sin(a)
+          const at = (u, t) => [x + u, y - t * Math.sin(a), z + t * Math.cos(a)]
+          tread.quad(
+            at(-0.024, -0.008 * k),
+            at(0.024, 0.008 * k),
+            at(0.024, 0.008 * k + 0.006),
+            at(-0.024, -0.008 * k + 0.006),
+            0x090b0e,
+          )
+        }
+      }
+      tread.build(
+        wheel,
+        new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
+        false,
+        false,
+      )
+      for (const k of [-1, 1])
+        mesh(
+          wheel,
+          new T.RingGeometry(0.104, 0.148, 28),
+          new T.MeshStandardMaterial({ metalness: 0.82, color: 0xaaa9aa, roughness: 0.28 }),
+          k * 0.081,
+          0,
+          0,
+        ).rotation.y = (k * Math.PI) / 2
+    }
     wheels.push(wheel)
   }
   const variants = bodywork(root, paint)
   ball(root, paint, 0, 0.624, -0.701, 0.169, 0.088, 0.309)
   box(root, dark, 0, 0.527, 0.967, 0.156, 0.41, 0.055).rotation.x = -0.2
-  box(root, tail, 0, 0.74, 0.946, 0.35, 0.097, 0.046)
-  sign(root, '06  BK  726', 0, 0.555, 1.012, 0.3, 0.106, '#fff8e5', '#1a2034')
+  box(root, dark, 0, 0.749, 0.94, 0.398, 0.122, 0.062)
+  sign(root, '06  BK  726', 0, 0.555, 1.033, 0.3, 0.106, '#fff8e5', '#1a2034')
   box(root, dark, 0, 0.948, 0.67, 0.595, 0.07, 0.697)
   const bin = group(root, 0, 0.98, 0.669)
-  box(bin, brand, 0, 0.268, 0, 0.65, 0.536, 0.621)
+  mould(bin, brand, 0, 0.268, 0, 0.636, 0.522, 0.62, 0.04)
   const lid = group(bin, 0, 0.54, -0.307)
-  box(lid, dark, 0, 0.015, 0.304, 0.685, 0.069, 0.671)
-  box(lid, brand, 0, 0.052, 0.304, 0.673, 0.033, 0.663)
+  mould(lid, dark, 0, 0.015, 0.304, 0.676, 0.071, 0.671, 0.029)
+  mould(lid, brand, 0, 0.052, 0.304, 0.648, 0.033, 0.643, 0.014)
   box(bin, dark, 0, 0.045, 0, 0.667, 0.076, 0.631)
-  box(bin, reflective, 0, 0.13, 0, 0.66, 0.045, 0.63)
-  const logo = sign(bin, '', 0, 0.323, 0.316, 0.55, 0.166)
+  hardware(root, bin)
+  const drawLogo = cargoPanel(bin)
   const light = box(bin, dark, 0, 0.486, 0.324, 0.14, 0.043, 0.023)
   const bar = group(root, 0, 1.084, -0.586)
   box(bar, dark, 0, 0, 0, 0.864, 0.054, 0.061)
@@ -296,15 +476,7 @@ export function motorcycle(parent) {
     if (company.name !== lastCompany) {
       lastCompany = company.name
       brand.color.set(company.color)
-      const tex = logo.material.map,
-        ctx = tex.image.getContext('2d')
-      ctx.fillStyle = company.color
-      ctx.fillRect(0, 0, 512, 128)
-      ctx.fillStyle = 'white'
-      ctx.font = '100px Race, sans-serif'
-      ctx.textAlign = 'center'
-      ctx.fillText(company.name, 256, 64, 502)
-      tex.needsUpdate = true
+      drawLogo(company)
     }
     if (speed !== lastSpeed) {
       lastSpeed = speed

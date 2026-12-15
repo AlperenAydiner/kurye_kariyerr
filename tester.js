@@ -7,7 +7,7 @@ import {
   cars,
   climates,
   staticKeys,
-} from './settings.js?v=4'
+} from './settings.js?v=5'
 import { $, icon, save } from './ui.js?v=4'
 
 export function tester({ open, close, companies, cameras, key, hasSave, onApply }) {
@@ -92,6 +92,7 @@ export function tester({ open, close, companies, cameras, key, hasSave, onApply 
         [1.25, 'Hassas'],
       ])
     } else if (tab === 1) {
+      html += list('quality', 'Grafik kalitesi', ['Düşük', 'Orta', 'Yüksek', 'Ultra'])
       html += select('weather', 'Hava', Object.entries(climates))
       html += list('traffic', 'Trafik', ['Kapalı', 'Sakin', 'Canlı', 'Yoğun'])
       html += select('car', 'Otomobiller', [[-1, 'Karışık'], ...cars.map((t, i) => [i, t])])

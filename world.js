@@ -1,4 +1,4 @@
-import { config } from './settings.js?v=4'
+import { config } from './settings.js?v=5'
 import land from './relief.js?v=4'
 import data from './ankara.js?v=3'
 

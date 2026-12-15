@@ -1,6 +1,6 @@
-import { config, optionsKey, weather, climates, bikes, starts, orderDelay } from './settings.js?v=4'
-import { tester } from './tester.js?v=4'
-import { grade } from './terrain.js?v=4'
+import { config, optionsKey, weather, climates, bikes, starts, orderDelay } from './settings.js?v=5'
+import { tester } from './tester.js?v=5'
+import { grade } from './terrain.js?v=5'
 import { $, icon, modal, go, close, notify, tone, engineSound, save, load, sound } from './ui.js?v=4'
 import {
   spawn,
@@ -20,9 +20,9 @@ import {
   valid,
   nearest,
   route,
-} from './world.js?v=4'
-import { draw, cameras, turn, cameraBearing } from './art.js?v=4'
-import { map, atlasControls } from './map.js?v=4'
+} from './world.js?v=5'
+import { draw, cameras, turn, cameraBearing } from './art.js?v=5'
+import { map, atlasControls } from './map.js?v=5'
 
 const companies = [
   { name: 'Yemeksepeti', color: '#ec1854', rate: 95, tip: 20, tag: 'YS' },

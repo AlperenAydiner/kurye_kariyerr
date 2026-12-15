@@ -1,5 +1,7 @@
 export const $ = (id) => document.getElementById(id)
 const paths = {
+  play: 'M5 4.3a1.6 1.6 0 0 1 2.4-1.4l13 7.7a1.6 1.6 0 0 1 0 2.8l-13 7.7A1.6 1.6 0 0 1 5 19.7Z',
+  location: 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Zm-5 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
   camera: 'M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
   volume: 'M11 4 5 9H2v6h3l6 5z M15 8q4 4 0 8 M18 4q8 8 0 16',
   mute: 'M11 4 5 9H2v6h3l6 5z M16 9l6 6m0-6-6 6',
@@ -23,50 +25,10 @@ const paths = {
 }
 
 export function icon(name) {
-  const solid = ['next', 'pause', 'pin', 'stop'].includes(name)
+  const solid = ['next', 'pause', 'pin', 'stop', 'play'].includes(name)
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="${solid ? 'currentColor' : 'none'}" fill-rule="evenodd" stroke="currentColor" stroke-width="${solid ? 0 : 2.3}" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`
 }
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
-
-async function paintLogo() {
-  await document.fonts.load('300px Race', 'KURYE KARİYERİ')
-  const ctx = $('title').getContext('2d')
-  const ink = '#11121c'
-  ctx.transform(1, 0, -0.09, 1, 54, 0)
-  ctx.font = '350px Race'
-  ctx.lineJoin = 'round'
-  function word(text, x, y, width, height, colors) {
-    ctx.save()
-    const metrics = ctx.measureText(text)
-    ctx.translate(x, y)
-    ctx.scale(width / metrics.width, height / metrics.actualBoundingBoxAscent)
-    ctx.strokeStyle = ink
-    ctx.lineWidth = 39
-    for (let j = 22; j >= 0; j -= 2) ctx.strokeText(text, -j * 0.6, j)
-    ctx.lineWidth = 8
-    ctx.strokeStyle = colors[0]
-    ctx.strokeText(text, 0, 0)
-    const grad = ctx.createLinearGradient(0, -metrics.actualBoundingBoxAscent, 0, 0)
-    grad.addColorStop(0, colors[0])
-    grad.addColorStop(0.53, colors[0])
-    grad.addColorStop(0.54, colors[1])
-    grad.addColorStop(1, colors[2])
-    ctx.fillStyle = grad
-    ctx.fillText(text, 0, 0)
-    ctx.restore()
-  }
-  ctx.fillStyle = ink
-  for (let i = 0; i < 4; i++) {
-    ctx.beginPath()
-    ctx.moveTo(15 + i * 28, 90 + i * 56)
-    ctx.lineTo(280, 90 + i * 56)
-    ctx.lineTo(280, 130 + i * 56)
-    ctx.fill()
-  }
-  word('KURYE', 178, 315, 873, 270, ['#fffdf0', '#fffae5', '#f6eaca'])
-  word('KARİYERİ', 57, 587, 1088, 304, ['#ff6a1a', '#ff5017', '#f6370c'])
-}
-paintLogo()
 
 let audio
 export function tone(freq = 500, duration = 0.09, delay = 0) {

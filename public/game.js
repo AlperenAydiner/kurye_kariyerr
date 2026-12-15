@@ -1,4 +1,4 @@
-import { $, icon, modal, go, close, notify, tone, engineSound, save, load, sound } from './ui.js'
+import { $, icon, modal, go, close, notify, tone, engineSound, save, load, sound } from './ui.js?v=2'
 import {
   spawn,
   startAngle,
@@ -292,7 +292,7 @@ function menu() {
   playing = false
   $('home').hidden = false
   $('game').hidden = true
-  $('start').querySelector('span').textContent = 'DEVAM ET'
+  $('start').querySelector('span').textContent = 'Devam Et'
   closePanel()
 }
 const actions = {
@@ -322,7 +322,7 @@ const actions = {
     change('restaurant')
   },
 }
-if (s) $('start').querySelector('span').textContent = 'DEVAM ET'
+if (s) $('start').querySelector('span').textContent = 'Devam Et'
 $('start').onclick = () => (s ? start() : choose())
 document.addEventListener('click', (e) => {
   const el = e.target.closest('button')

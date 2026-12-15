@@ -16,6 +16,17 @@
   src: url(fonts/barlow-latin-ext-700-normal.woff2);
   unicode-range: U+0100-024F;
 }
+@font-face {
+  font-family: Cover;
+  src: url(fonts/barlow-latin-900-italic.woff2);
+  font-display: swap;
+}
+@font-face {
+  font-family: Cover;
+  src: url(fonts/barlow-latin-ext-900-italic.woff2);
+  unicode-range: U+0100-024F;
+  font-display: swap;
+}
 :root {
   --ink: #12131d;
   --paper: #fff7e3;
@@ -92,53 +103,185 @@ button,
   gap: 10px;
 }
 #home {
-  background: #ffbf0a url(ankara.webp) center center/100% 100% no-repeat;
-  --cx: 23%;
-  --w: min(40vw, 77vh);
-}
-.brand,
-.start {
-  position: absolute;
-  left: var(--cx);
-  translate: -50% -50%;
-  width: var(--w);
-  display: grid;
-  justify-items: center;
+  --accent: #ff6b22;
+  --title-size: min(9.1vw, 16vh);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding-left: max(8vw, var(--left));
+  color: #f9fbff;
+  background: #040e1b url(ankara.webp?v=2) 80% 20% / cover no-repeat;
 }
 .brand {
-  top: 33%;
-  transform: rotate(-6deg);
-  pointer-events: none;
-}
-h1 {
-  margin: 0;
-  width: 100%;
-  line-height: 0;
-}
-#title {
-  width: 100%;
+  display: grid;
+  justify-items: start;
+  gap: clamp(16px, 3vh, 36px);
 }
 .location {
-  margin-top: -1%;
-  background: var(--ink);
-  color: var(--paper);
-  font: clamp(12px, calc(var(--w) * 0.044), 34px) Race;
-  padding: 0.28em 1.1em 0.36em;
-  letter-spacing: 0.065em;
-  gap: 0.4em;
-  transform: skew(-9deg);
-  box-shadow: -0.18em 0.17em 0 #ff5922;
-}
-.location b,
-.location i {
-  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.19em;
+  font-size: clamp(12px, 1.02vw, 18px);
+  gap: 0.75em;
+  color: #e0e6ef;
 }
 .location i {
-  transform: skew(9deg);
+  font-size: 1.42em;
+  color: var(--accent);
+}
+.location span {
+  color: var(--accent);
+}
+#home h1 {
+  margin: 0 0 0 -0.035em;
+  font:
+    var(--title-size)/0.99 Cover,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: -0.048em;
+}
+#home h1 span {
+  display: block;
+  color: var(--accent);
 }
 .start {
-  top: 76%;
-  gap: clamp(12px, 2.4vh, 24px);
+  display: grid;
+  justify-items: center;
+  gap: clamp(8px, 1.7vh, 22px);
+  margin-top: clamp(30px, 6vh, 80px);
+  width: clamp(250px, 22vw, 370px);
+}
+#start {
+  width: 100%;
+  height: clamp(58px, 5vw, 80px);
+  background: var(--accent);
+  color: #0b1017;
+  border-radius: 100px;
+  gap: 0.7em;
+  font-size: clamp(19px, 1.55vw, 26px);
+  transition:
+    background-color 0.18s,
+    scale 0.18s;
+}
+#start:hover {
+  background: #ff803a;
+}
+#start i {
+  font-size: 0.9em;
+}
+.help {
+  min-height: 44px;
+  padding-inline: 14px;
+  color: #e2e8ef;
+  font-size: clamp(16px, 1.2vw, 21px);
+  gap: 0.55em;
+}
+.help i {
+  font-size: 1.17em;
+}
+.utilities {
+  position: absolute;
+  right: max(3.1vw, var(--right));
+  top: max(4vh, var(--top));
+  gap: 12px;
+}
+.utilities .square {
+  width: clamp(44px, 3.65vw, 58px);
+  font-size: clamp(20px, 1.58vw, 26px);
+  border-radius: 50%;
+  background: #09152391;
+  color: white;
+  border: 1px solid #ffffff42;
+  backdrop-filter: blur(12px);
+  box-shadow: none;
+}
+.utilities .square,
+.utilities .square i {
+  transform: none;
+}
+.utilities svg,
+.help svg {
+  stroke-width: 1.85;
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  #home {
+    --title-size: min(10.4vw, 16vh);
+  }
+  .brand {
+    gap: 10px;
+  }
+  .location {
+    font-size: 11px;
+    letter-spacing: 0.13em;
+  }
+  .start {
+    margin-top: 6vh;
+    gap: 3px;
+    width: clamp(192px, 29vw, 252px);
+  }
+  #start {
+    height: 49px;
+    font-size: 17px;
+  }
+  .help {
+    font-size: 15px;
+  }
+}
+@media (max-aspect-ratio: 13/10) {
+  #home {
+    background-image: linear-gradient(90deg, #030c1bc9, transparent 65%), url(ankara.webp?v=2);
+    background-position: 85% center;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #home {
+    --title-size: min(18.5vw, 9.4vh);
+    padding: max(10vh, calc(var(--top) + 54px)) var(--right) var(--bottom) var(--left);
+    align-items: center;
+    justify-content: space-between;
+    background-image:
+      linear-gradient(0deg, #020914f5 0%, #020914a6 10%, transparent 32%), url(ankara-mobile.webp?v=2);
+    background-position: center 81%;
+  }
+  .brand {
+    justify-items: center;
+    gap: clamp(11px, 1.8vh, 19px);
+  }
+  .location {
+    font-size: clamp(11px, 2.9vw, 16px);
+    letter-spacing: 0.155em;
+  }
+  #home h1 {
+    text-align: center;
+    margin: 0;
+  }
+  .utilities {
+    top: var(--top);
+    right: var(--right);
+    gap: 8px;
+  }
+  .start {
+    width: min(85vw, 380px);
+    gap: 6px;
+    margin-top: 0;
+  }
+  #start {
+    height: clamp(52px, 7.25vh, 68px);
+  }
+  .help {
+    text-shadow: 0 1px 6px #000;
+  }
+  .hud .square {
+    width: 39px;
+    font-size: 21px;
+  }
+}
+@media (min-aspect-ratio: 2/3) and (max-aspect-ratio: 1/1) {
+  #home {
+    --title-size: min(10vw, 8.9vh);
+    background-position: center 51%;
+    padding-top: max(7vh, calc(var(--top) + 48px));
+  }
 }
 .go {
   font: 26px Race;
@@ -168,30 +311,6 @@ h1 {
   color: var(--ink);
   font-size: 1.08em;
 }
-#start {
-  font-size: clamp(22px, calc(var(--w) * 0.071), 58px);
-  min-width: 76%;
-  border-width: 0.095em;
-  box-shadow:
-    0 0.14em 0 var(--ink),
-    inset 0 0.08em 0 #ffa65c;
-  position: relative;
-}
-#start:before,
-#start:after {
-  content: '';
-  position: absolute;
-  width: 0.59em;
-  height: 85%;
-  background: linear-gradient(90deg, var(--ink) 22%, transparent 22% 45%, var(--ink) 45% 100%);
-  right: calc(100% + 0.19em);
-  transform: skew(-6deg);
-}
-#start:after {
-  left: calc(100% + 0.19em);
-  transform: scaleX(-1) skew(6deg);
-}
-.help,
 .chip,
 .square,
 #stats,
@@ -200,23 +319,6 @@ h1 {
   background: var(--ink);
   color: var(--paper);
   box-shadow: 0 3px 0 #08091299;
-}
-.help {
-  padding: 0.48em 1em 0.55em;
-  border-radius: 6px;
-  font-size: clamp(14px, calc(var(--w) * 0.036), 27px);
-  transform: skew(-7deg);
-  gap: 0.5em;
-}
-.help i {
-  font-size: 1.16em;
-  color: var(--gold);
-}
-.utilities {
-  position: absolute;
-  right: max(2.4vw, var(--right));
-  top: max(3.5vh, var(--top));
-  gap: 12px;
 }
 .square {
   width: clamp(42px, 3.6vw, 56px);
@@ -227,74 +329,6 @@ h1 {
 }
 .square i {
   transform: skew(6deg);
-}
-@media (min-aspect-ratio: 2/1) {
-  #home {
-    background-size: cover;
-    background-position: center 24%;
-  }
-}
-@media (max-aspect-ratio: 1/1) {
-  #home {
-    background-image: url(ankara-mobile.webp);
-    --cx: 50%;
-    --w: min(86vw, 44vh);
-  }
-  .brand {
-    top: 21%;
-  }
-  .start {
-    top: auto;
-    bottom: calc(var(--bottom) + 2vh);
-    translate: -50% 0;
-    gap: 15px;
-    min-width: 300px;
-  }
-  #start {
-    font-size: clamp(26px, 6.8vw, 40px);
-  }
-  .help {
-    font-size: 16px;
-  }
-  .utilities {
-    top: max(10px, env(safe-area-inset-top));
-    right: 12px;
-    gap: 8px;
-  }
-  .square {
-    width: 39px;
-    font-size: 21px;
-  }
-}
-@media (max-aspect-ratio: 1) and (max-height: 760px) {
-  #home {
-    --w: min(84vw, 40vh);
-  }
-  .brand {
-    top: calc(22% + 6px);
-  }
-  .utilities .square {
-    width: 35px;
-    font-size: 20px;
-  }
-  .start {
-    bottom: var(--bottom);
-    gap: 11px;
-  }
-}
-@media (max-aspect-ratio: 0.52) {
-  #home {
-    background-size: auto 100%;
-  }
-}
-@media (min-aspect-ratio: 0.68) and (max-aspect-ratio: 1) and (min-height: 761px) {
-  #home {
-    background-size: 100% auto;
-    background-position: center 53%;
-  }
-  .brand {
-    top: 17%;
-  }
 }
 #overlay {
   display: grid;

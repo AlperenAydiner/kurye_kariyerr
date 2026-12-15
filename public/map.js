@@ -1,7 +1,7 @@
 import land from './relief.js?v=4'
-import { config } from './settings.js?v=4'
+import { config } from './settings.js?v=5'
 import data from './ankara.js?v=3'
-import { distance, clamp, inside } from './world.js?v=4'
+import { distance, clamp, inside } from './world.js?v=5'
 const base = document.createElement('canvas')
 base.width = 2048
 base.height = 2450

@@ -42,6 +42,7 @@ export const defaults = {
   bike: 0,
   camera: 0,
   weather: 'random',
+  quality: 2,
   traffic: 2,
   crowd: 2,
   car: -1,
@@ -67,7 +68,7 @@ export const starts = [
   ['Azerbaycan Caddesi', 503.26, -503.52, 0.08],
   ['Mareşal Fevzi Çakmak Cd.', 976.45, -173, 2.83],
 ]
-export const staticKeys = ['infill', 'trees', 'hills', 'stalls', 'landmark']
+export const staticKeys = ['quality', 'infill', 'trees', 'hills', 'stalls', 'landmark']
 export function weather(previous) {
   if (config.weather !== 'random') return config.weather
   const list = ['clear', 'clear', 'clouds', 'rain', 'snow', 'fog'].filter((a) => a !== previous)

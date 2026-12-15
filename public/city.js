@@ -1,13 +1,15 @@
-import { photo, streetDetails, signals } from './streets.js?v=4'
+import { streetWall } from './avenue.js?v=5'
+import { finish, quality } from './lighting.js?v=5'
+import { photo, streetDetails, signals } from './streets.js?v=5'
 import * as T from './three/three.module.min.js'
 import data from './ankara.js?v=3'
-import { config } from './settings.js?v=4'
+import { config } from './settings.js?v=5'
 import land from './relief.js?v=4'
-import { height, grade } from './terrain.js?v=4'
-import { landscape, furniture, landmark } from './district.js?v=4'
-import { scenery, infill, streetObstacle } from './world.js?v=4'
-import { Batch, group, box, sign, texture } from './geometry.js?v=4'
-import { places, obstructed, point, distance, bearing, ahead } from './world.js?v=4'
+import { height, grade } from './terrain.js?v=5'
+import { landscape, furniture, landmark } from './district.js?v=5'
+import { scenery, infill, streetObstacle } from './world.js?v=5'
+import { Batch, group, box, sign, texture } from './geometry.js?v=5'
+import { places, obstructed, point, distance, bearing, ahead } from './world.js?v=5'
 
 const plaster = [0xffd8a6, 0xfff0d9, 0xf2b89d, 0xe0e2d7, 0xfdcf83, 0xb8d4c8, 0xe8c8ba, 0xfaf3e2]
 const paint = [0xb54528, 0x868c77, 0x98402d, 0x95382b, 0x45475a]
@@ -17,17 +19,17 @@ function plant(batch, x, z, k, h) {
   // Trim the road-facing half, leaving the trunk on the collision point.
   const dx = Math.sin(h),
     dz = -Math.cos(h)
-  for (const a of [h, h + Math.PI / 2]) {
-    const u = 2.6 * k * Math.cos(a),
-      v = 2.6 * k * Math.sin(a)
+  for (const a of config.quality > 0 ? [h, h + Math.PI / 3, h - Math.PI / 3] : [h, h + Math.PI / 2]) {
+    const u = 3.55 * k * Math.cos(a),
+      v = 3.55 * k * Math.sin(a)
     const px = x + dx * 0.33,
       pz = z + dz * 0.33
-    const l = Math.abs(u * dx + v * dz) > 1 ? 0.66 : 1
+    const l = Math.abs(u * dx + v * dz) > 1 ? 0.63 : 1
     batch.quad(
       [px - u * l, -0.12, pz - v * l],
       [px + u * l, -0.12, pz + v * l],
-      [px + u * l, 8.35 * k, pz + v * l],
-      [px - u * l, 8.35 * k, pz - v * l],
+      [px + u * l, 7.45 * k, pz + v * l],
+      [px - u * l, 7.45 * k, pz - v * l],
       0xffffff,
     )
   }
@@ -48,23 +50,85 @@ function car(batch, x, z, angle, color, model) {
     batch.block(...at(u, h, v), w * wx, t * hy, d * lz, col, angle)
   }
   const at = (u, h, v) => [x + c * u * wx + s * v * lz, h * hy, z - s * u * wx + c * v * lz]
-  // Sloped windscreen and backlight, separate arches, mirrors and lamp clusters.
+  // Octagonal panels keep the bumpers, sail panels and hood from reading as boxes.
+  const hull = ([w, y, f, r, b]) => [
+    at(-w + b, y, f),
+    at(w - b, y, f),
+    at(w, y, f + b),
+    at(w, y, r - b),
+    at(w - b, y, r),
+    at(-w + b, y, r),
+    at(-w, y, r - b),
+    at(-w, y, f + b),
+  ]
   function band(a, b, col) {
-    const [wa, ya, fa, ra] = a,
-      [wb, yb, fb, rb] = b
-    batch.quad(at(wa, ya, fa), at(-wa, ya, fa), at(-wb, yb, fb), at(wb, yb, fb), col)
-    batch.quad(at(-wa, ya, ra), at(wa, ya, ra), at(wb, yb, rb), at(-wb, yb, rb), col)
-    for (const k of [-1, 1])
-      batch.quad(at(k * wa, ya, fa), at(k * wa, ya, ra), at(k * wb, yb, rb), at(k * wb, yb, fb), col)
+    const lo = hull(a),
+      hi = hull(b)
+    for (let i = 0; i < 8; i++) {
+      const j = (i + 1) % 8
+      batch.quad(lo[j], lo[i], hi[i], hi[j], col)
+    }
   }
-  const base = [0.85, 0.23, -2.05, 2.04],
-    belt = [0.92, 0.73, -2.09, 2.09],
-    hood = [0.87, 0.92, -1.93, 1.97]
-  band(base, belt, color)
+  const base = [0.821, 0.216, -2.03, 2.025, 0.17],
+    bumper = [0.895, 0.38, -2.126, 2.12, 0.18]
+  const belt = [0.914, 0.704, -2.07, 2.09, 0.127],
+    hood = [0.864, 0.913, -1.886, 1.993, 0.165]
+  const sill = [0.834, 0.943, -1.253, hatch ? 1.939 : 1.644, 0.087]
+  const top = [0.683, roof, front, rear, 0.107]
+  const glass = 0x1a2934
+  band(base, bumper, model === 5 ? 0x2a2c31 : color)
+  band(bumper, belt, color)
   band(belt, hood, color)
-  part(0, 0.9, 0.02, 1.74, 0.04, 3.9, color)
-  band([0.85, 0.92, -1.25, hatch ? 1.95 : 1.64], [0.7, roof, front, rear], 0x263643)
-  part(0, roof + 0.015, (front + rear) / 2, 1.43, 0.075, rear - front + 0.08, color)
+  band(hood, sill, color)
+  band(sill, top, glass)
+  band(top, [0.582, roof + 0.044, front + 0.08, rear - 0.08, 0.065], color)
+  part(0, roof + 0.042, (front + rear) * 0.5, 1.104, 0.013, rear - front - 0.156, color)
+  for (const k of [-1, 1]) {
+    const pillar = (a, b, w) => {
+      batch.quad(
+        at(k * 0.843, 0.94, a - w),
+        at(k * 0.843, 0.94, a + w),
+        at(k * 0.689, roof, b + w),
+        at(k * 0.689, roof, b - w),
+        color,
+      )
+    }
+    pillar(-1.162, front + 0.093, 0.052)
+    pillar(0.198, 0.211, 0.07)
+    pillar(sill[3] - 0.089, rear - 0.09, hatch ? 0.108 : 0.145)
+    part(k * 0.842, 0.945, (sill[3] - 1.24) * 0.5, 0.032, 0.029, sill[3] + 1.1, 0xafb9ba)
+    part(k * 0.906, 0.311, 0, 0.071, 0.12, 1.99, 0x242932)
+    part(k * 0.908, 0.45, 0.133, 0.012, 0.407, 0.014, 0x252834)
+    part(k * 0.536, 0.33, 2.087, 0.231, 0.04, 0.069, 0xac1a1c)
+    part(k * 0.68, 0.693, 2.08, 0.354, 0.131, 0.063, 0x951118)
+    part(k * 0.677, 0.72, 2.118, 0.317, 0.029, 0.021, 0xff4632)
+    part(k * 0.572, 0.659, 2.116, 0.104, 0.034, 0.019, 0xffdfab)
+    part(k * 0.614, 0.748, -2.049, 0.356, 0.135, 0.112, 0xfbe9b6)
+    part(k * 0.618, 0.799, -2.103, 0.317, 0.018, 0.025, 0xfffef4)
+  }
+  part(0, 0.481, -2.122, 1.19, 0.166, 0.034, 0x131920)
+  for (let i = 0; i < 3; i++) part(0, 0.635 + i * 0.047, -2.098, 0.881, 0.014, 0.048, 0x818a94)
+  part(0, 0.288, 2.09, 1.44, 0.105, 0.054, 0x20232a)
+  part(0, 0.764, 2.058, 0.125, 0.076, 0.041, 0xc4c6c8)
+  part(0, 0.525, 2.124, 0.566, 0.173, 0.041, 0x1f242b)
+  for (let i = 0; i < 2; i++) {
+    const dir = i ? 1 : -1
+    const points = [
+      at(-dir * 0.26, 0.465, dir * 2.15),
+      at(dir * 0.26, 0.465, dir * 2.15),
+      at(dir * 0.26, 0.585, dir * 2.15),
+      at(-dir * 0.26, 0.585, dir * 2.15),
+    ]
+    // Reserve U > 1 for the six-row plate atlas.
+    for (const j of [0, 1, 2, 0, 2, 3])
+      batch.vertex(
+        points[j],
+        0xfbfdfc,
+        2 + (j === 1 || j === 2 ? 0.995 : 0.005),
+        1 - (model + (j > 1 ? 0.03 : 0.97)) / 6,
+      )
+  }
+
   part(0, 0.785, -2.098, 1.25, 0.032, 0.036, 0xbac1c8)
   part(0, 0.77, -2.13, model === 0 ? 0.24 : 0.12, 0.098, 0.045, model === 1 ? 0xa41924 : 0xc6c5c3)
   if (model === 3) part(0, 0.75, 2.116, 1.44, 0.062, 0.04, 0xbb1113)
@@ -79,16 +143,11 @@ function car(batch, x, z, angle, color, model) {
     for (const j of [-0.04, 1]) part(k * 0.904, 0.815, j, 0.04, 0.042, 0.23, 0x77797c)
   }
 
-  part(0, 0.63, -2.08, 0.94, 0.28, 0.05, 0x1f2429)
-  part(0, 0.42, 2.079, 1.68, 0.085, 0.045, 0x303135)
-  part(0, 0.63, 2.102, 0.53, 0.13, 0.025, 0xfbf5e6)
+  part(0, 0.63, -2.055, 0.94, 0.28, 0.05, 0x1f2429)
+  part(0, 0.42, 2.079, 1.39, 0.085, 0.045, 0x303135)
   part(0, roof - 0.07, rear + 0.09, 0.42, 0.052, 0.04, 0xad1216)
   for (const k of [-1, 1]) {
-    part(k * 0.79, 1.2, 0.21, 0.084, 0.57, 0.115, 0x22282a)
     part(k * 0.926, 1.025, -0.88, 0.21, 0.124, 0.22, color)
-    part(k * 0.665, 0.73, 2.06, 0.4, 0.18, 0.106, 0xae1611)
-    part(k * 0.665, 0.77, 2.12, 0.31, 0.025, 0.024, 0xff6b49)
-    part(k * 0.65, 0.749, -2.07, 0.42, 0.14, 0.09, 0xfaf2d4)
     for (const end of [-1, 1]) {
       const axle = end * 1.32
       const wheel = (r, t, w) => at(k * w, 0.331 + Math.cos(t) * r, axle + Math.sin(t) * r)
@@ -145,15 +204,18 @@ function buildRoad(ground, side, decor, road, index, tile, paving) {
     }
     // Keep each pavement on its side of the road. Narrow ribbons also follow
     // the height grid at crests without projecting a wide slab over the asphalt.
-    for (const sign of [-1, 1]) strip(paving, 2.76, -0.044, 0xd5d1c7, sign * (width / 2 + 1.32))
+    for (const sign of [-1, 1]) {
+      strip(paving, 2.76, -0.044, 0xffffff, sign * (width / 2 + 1.32))
+      strip(paving, 3.75, -0.082, 0xeee9e3, sign * (width / 2 + 4.5))
+    }
     const lanes = Math.ceil(width / 4)
     for (let i = 0; i < lanes; i++) {
       const offset = width * ((i + 0.5) / lanes - 0.5)
-      strip(ground, width / lanes, 0, 0x64676a, offset, -width * 0.22, length + width * 0.22)
+      strip(ground, width / lanes, 0, 0xa7a8ae, offset, -width * 0.22, length + width * 0.22)
     }
     if (width < 5) continue
     for (const s of [-1, 1]) {
-      if (length > 9) strip(side, 0.105, 0.042, 0xfff1ce, s * (width / 2 - 0.18), 3, length - 3)
+      if (length > 9) strip(side, 0.105, 0.042, 0xe7dcbe, s * (width / 2 - 0.18), 3, length - 3)
       for (let d = 9; d < length - 6; d += 13) {
         const seed = Math.floor(random(x * 3 + z + d + s) * 2001)
 
@@ -165,8 +227,8 @@ function buildRoad(ground, side, decor, road, index, tile, paving) {
           cz = pz - ux * carOffset
         if (
           config.traffic &&
-          seed % 8 < config.traffic &&
-          width >= 9 &&
+          seed % (mode === 1 ? 5 : 8) < config.traffic &&
+          (width >= 9 || (mode === 1 && width >= 7.9 && s === 1)) &&
           !places.some((p) => distance(p.curb, point(cx, cz)) < 6)
         )
           tile(cx, cz).parked.push([
@@ -178,28 +240,53 @@ function buildRoad(ground, side, decor, road, index, tile, paving) {
           ])
       }
     }
+    if (mode === 1 && width >= 7.9) {
+      for (let d = 4; d < length - 4; d += 3.8)
+        strip(side, 0.085, 0.036, 0xf1bc54, width / 2 - 2.16, d, d + 1.86)
+    }
     if ((!mode && width > 6) || width > 9 || name.includes('Aşkabat')) {
       for (let d = 6; d < length - 7; d += 7) strip(side, 0.13, 0.043, 0xffefc5, 0, d, d + 3)
+    }
+    if (length > 24 && width > 6.5 && config.quality > 0) {
+      const d = length * 0.55,
+        u = x + ux * d + uz * 1.38,
+        v = z + uz * d - ux * 1.38
+      const cover = decor(u, v)
+      const circle = (radius) =>
+        Array.from({ length: 16 }, (_, i) => [
+          u + radius * Math.cos((i * Math.PI) / 8),
+          v + radius * Math.sin((i * Math.PI) / 8),
+        ])
+      cover.polygon(circle(0.377), 0.031, 0x29282a)
+      cover.polygon(circle(0.338), 0.037, 0x55534f)
+      for (let i = -3; i <= 3; i++)
+        cover.strip(u - 0.184, v + i * 0.065, u + 0.184, v + i * 0.065, 0.024, 0.042, 0x313131)
     }
     if (length > 12) {
       for (const k of [-1, 1]) {
         const a = Math.atan2(-uz, ux)
         const off = k * (width / 2 + 0.11)
-        decor(x + dx / 2, z + dz / 2).block(
-          x + dx / 2 + uz * off,
-          0.049,
-          z + dz / 2 - ux * off,
-          length - 8,
-          0.136,
-          0.23,
-          0xb2b1ab,
-          a,
-        )
+        const n = Math.ceil((length - 8) / 3.2)
+        for (let i = 0; i < n; i++) {
+          const d = 4 + ((length - 8) * (i + 0.5)) / n
+          const px = x + ux * d + uz * off,
+            pz = z + uz * d - ux * off
+          decor(px, pz).block(
+            px,
+            0.032,
+            pz,
+            (length - 8) / n - 0.014,
+            0.192,
+            0.23,
+            i % 2 ? 0xada99f : 0xc9c4b9,
+            a,
+          )
+        }
       }
     }
   }
 }
-function building(build, wall, ring, levels, kind, id) {
+function building(build, wall, glass, ring, levels, kind, id) {
   const floors = levels || (kind === 'school' ? 3 : kind === 'mosque' ? 2 : 3 + (id % 3))
   const h = floors * 3.2
   const body = plaster[id % plaster.length]
@@ -215,6 +302,7 @@ function building(build, wall, ring, levels, kind, id) {
     const ang = Math.atan2(-dz, dx)
     const mx = (x + x2) * 0.5,
       mz = (z + z2) * 0.5
+    if (streetWall(build, glass, id, j, mx, mz, dx, dz, len, floors)) continue
     wall.quad(
       [x2, -0.07, z2],
       [x, -0.07, z],
@@ -320,7 +408,38 @@ function addStreetSign(g, p) {
     ).rotation.y = k === 1 ? 0 : Math.PI
   }
 }
-function traffic(parent, mat) {
+function contactShadows(parent) {
+  const map = texture(128, 128, (g) => {
+    const fade = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+    fade.addColorStop(0, '#0d0b10ee')
+    fade.addColorStop(0.57, '#100c13c7')
+    fade.addColorStop(0.85, '#1a151d45')
+    fade.addColorStop(1, '#16141c00')
+    g.fillStyle = fade
+    g.fillRect(0, 0, 128, 128)
+  })
+  const plane = new T.PlaneGeometry(3.65, 7.24).rotateX(-Math.PI / 2)
+  const mesh = new T.InstancedMesh(
+    plane,
+    new T.MeshBasicMaterial({ transparent: true, opacity: 0.72, depthWrite: false, map }),
+    320,
+  )
+  mesh.frustumCulled = false
+  parent.add(mesh)
+  const obj = new T.Object3D()
+  return {
+    mesh,
+    stamp(x, z, h, w = 1, d = 1) {
+      if (mesh.count >= 320) return
+      obj.scale.set(w, 1, d)
+      obj.position.set(x, height(x, z) + 0.079, z)
+      obj.rotation.set(Math.atan(grade(x, z, h)), -h, Math.atan(grade(x, z, h + Math.PI / 2)), 'YXZ')
+      obj.updateMatrix()
+      mesh.setMatrixAt(mesh.count++, obj.matrix)
+    },
+  }
+}
+function traffic(parent, mat, shadows) {
   const lanes = []
   data.roads.forEach(([, width, mode, line], id) => {
     if (mode === 2 || width < 5.6) return
@@ -418,6 +537,7 @@ function traffic(parent, mat) {
       obj.updateMatrix()
       vehicle.setMatrixAt(vehicle.count, obj.matrix)
       vehicle.setColorAt(vehicle.count++, colors[Math.floor(random(id) * colors.length)])
+      shadows.stamp(p.x, p.y, h)
       shown.push(p)
     }
     for (const vehicle of pool) {
@@ -430,7 +550,7 @@ function traffic(parent, mat) {
   }
 }
 
-function pedestrians(parent) {
+function pedestrians(parent, shadows) {
   // Walk along the two sidewalks, keeping clear of storefronts, trunks and crossings.
   const lanes = []
   for (const [, width, mode, line] of data.roads) {
@@ -454,8 +574,8 @@ function pedestrians(parent) {
     }
   }
   // One batch for the animated crowd, sharing the same rounded limb geometry.
-  const shape = new T.SphereGeometry(1, 9, 7)
-  const people = new T.InstancedMesh(shape, new T.MeshLambertMaterial(), 48 * 16)
+  const shape = new T.SphereGeometry(1, config.quality === 0 ? 6 : 9, config.quality === 0 ? 4 : 7)
+  const people = new T.InstancedMesh(shape, new T.MeshLambertMaterial(), 48 * 20)
   people.frustumCulled = false
   people.castShadow = people.receiveShadow = true
   parent.add(people)
@@ -482,6 +602,7 @@ function pedestrians(parent) {
       const p = ahead(first, h, d * (1 - Math.abs(phase - 1)))
       if (
         distance(p, s) < 1.25 ||
+        (s.riding && distance(p, ahead(s, s.heading, -2.8)) < 2.45) ||
         distance(p, s.park) < 1.25 ||
         streetObstacle(p.x, p.y, 0.19) ||
         obstructed(p.x, p.y, 0.22)
@@ -504,7 +625,15 @@ function pedestrians(parent) {
         people.setMatrixAt(people.count, temp.matrix)
         people.setColorAt(people.count++, color.set(col))
       }
-      part(0, 1.17, 0, 0.246, 0.4, 0.15, jacket)
+      shadows.stamp(p.x, p.y, a, 0.23, 0.15)
+      part(0, 1.17, 0, 0.23, 0.373, 0.15, jacket)
+      if (distance(p, s) < 22) {
+        part(0, 1.336, 0, 0.263, 0.122, 0.146, jacket)
+        part(0, 1.51, 0, 0.073, 0.134, 0.086, skin)
+        part(0, 1.68, 0.076, 0.136, 0.127, 0.104, 0x30231b)
+        for (const k of [-1, 1]) part(k * 0.051, 1.609, -0.125, 0.015, 0.011, 0.014, 0x291f1c)
+        part(0, 1.57, -0.134, 0.023, 0.038, 0.028, skin)
+      }
       part(0, 1.61, 0, 0.136, 0.18, 0.135, skin)
       part(0, 1.71, 0.018, 0.145, 0.105, 0.145, 0x2b211c)
       if (seed % 4 === 0) part(0, 1.31, 0.165, 0.185, 0.232, 0.086, 0x353c40)
@@ -571,6 +700,42 @@ function outskirts(city, facade, mat) {
   }
 }
 
+// Share the original vertex buffers, but index complete triangles by city block.
+// Each block gets its own frustum bounds and draw range; no extra copy of vertices.
+function roadChunks(city, batch, material) {
+  const source = batch.build(city, material, false)
+  city.remove(source)
+  const geo = source.geometry
+  const pos = geo.attributes.position
+  const tiles = new Map()
+  for (let i = 0; i < pos.count; i += 3) {
+    const x = Math.floor(pos.getX(i) / 170),
+      z = Math.floor(pos.getZ(i) / 170)
+    const key = x + 1000 * z
+    if (!tiles.has(key)) tiles.set(key, { x: x * 170 + 85, z: z * 170 + 85, ids: [] })
+    tiles.get(key).ids.push(i, i + 1, i + 2)
+  }
+  const chunks = Array.from(tiles.values())
+  const index = new T.BufferAttribute(new Uint32Array(pos.count), 1)
+  let cursor = 0
+  for (const chunk of chunks) {
+    const part = new T.BufferGeometry()
+    part.attributes = geo.attributes
+    index.array.set(chunk.ids, cursor)
+    part.setIndex(index)
+    part.setDrawRange(cursor, chunk.ids.length)
+    cursor += chunk.ids.length
+    chunk.ids = null
+    part.boundingSphere = new T.Sphere(new T.Vector3(chunk.x, 0, chunk.z), 165)
+    chunk.mesh = new T.Mesh(part, material)
+    chunk.mesh.receiveShadow = true
+    city.add(chunk.mesh)
+  }
+  return (s) => {
+    for (const { x, z, mesh } of chunks)
+      mesh.visible = Math.hypot(s.x - x, s.y - z) < quality.range + 115
+  }
+}
 export function cityScene(parent) {
   const city = group(parent)
   const ground = new Batch(),
@@ -595,10 +760,12 @@ export function cityScene(parent) {
   const trees = new T.MeshBasicMaterial({
     map: photo('cinar.webp'),
     side: T.DoubleSide,
-    alphaTest: 0.5,
-    color: 0xddddce,
+    alphaTest: 0.42,
+    color: 0x91ad9b,
   })
   const paintFronts = streetDetails()
+  const glazing = new T.MeshPhongMaterial({ vertexColors: true, shininess: 65, specular: 0x777778 })
+  finish(glazing, 'window')
   const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   const facade = new T.MeshLambertMaterial({ map: photo('pencere.webp'), vertexColors: true })
   if (config.trees) {
@@ -613,39 +780,38 @@ export function cityScene(parent) {
   data.roads.forEach((road, index) => buildRoad(ground, side, detail, road, index, tile, paving))
   signals(detail, side)
   for (const stop of data.stops) tile(stop[0], stop[1]).stops.push(stop)
-  const pavers = texture(256, 256, (g) => {
-    g.fillStyle = '#9a9897'
-    g.fillRect(0, 0, 256, 256)
-    for (let r = 0; r < 16; r++)
-      for (let j = -1; j < 8; j++) {
-        const v = 210 + Math.round(random(r * 17 + j) * 33)
-        g.fillStyle = 'rgb(' + v + ',' + v + ',' + (v - 4) + ')'
-        g.fillRect(j * 32 + (r % 2) * 16, r * 16, 31, 15)
-      }
-  })
-  pavers.wrapS = pavers.wrapT = T.RepeatWrapping
-  paving.uv = paving.pos.filter((v, i) => i % 3 !== 1).map((v) => v / 4)
-  paving.build(
+  const pavers = photo('parke.webp')
+  paving.uv = paving.pos.filter((v, i) => i % 3 !== 1).map((v) => v / 2.65)
+  const sidewalks = roadChunks(
     city,
-    new T.MeshLambertMaterial({ map: pavers, side: T.DoubleSide, vertexColors: true }),
-    false,
+    paving,
+    new T.MeshLambertMaterial({
+      map: pavers,
+      color: new T.Color(1.32, 1.38, 1.44),
+      side: T.DoubleSide,
+      vertexColors: true,
+    }),
   )
   ;[...data.houses, ...infill].forEach(([ring, levels, kind], id) => {
     tile(...ring[0]).houses.push([ring, levels, kind, id])
   })
-  const roadTex = texture(256, 256, (g) => {
-    for (let x = 0; x < 256; x++)
-      for (let y = 0; y < 256; y++) {
-        const v = 190 + Math.floor(Math.random() * 66)
-        g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'
-        g.fillRect(x, y, 1, 1)
-      }
+  const roadTex = photo('asfalt.webp')
+  ground.uv = ground.pos.flatMap((v, i) => (i % 3 === 1 ? [] : [v / 7.5]))
+  const roadMat = new T.MeshPhongMaterial({
+    map: roadTex,
+    side: T.DoubleSide,
+    vertexColors: true,
+    shininess: 15,
+    specular: 0x141313,
   })
-  roadTex.wrapS = roadTex.wrapT = T.RepeatWrapping
-  ground.uv = ground.pos.flatMap((v, i) => (i % 3 === 1 ? [] : [v / 5]))
-  const roadMat = new T.MeshLambertMaterial({ map: roadTex, vertexColors: true, side: T.DoubleSide })
-  ground.build(city, roadMat, false)
-  side.build(city, mat, false)
+  if (config.quality >= 2) {
+    roadMat.normalMap = photo('asfalt-normal.webp')
+    roadMat.normalMap.colorSpace = T.NoColorSpace
+    roadMat.normalScale.set(0.52, 0.52)
+  }
+  const wet = finish(roadMat, 'asphalt')
+  const roads = roadChunks(city, ground, roadMat),
+    markings = roadChunks(city, side, mat)
   const sectors = []
   for (const [id, t] of tiles) {
     const root = group(city)
@@ -655,52 +821,106 @@ export function cityScene(parent) {
     sectors.push({ root, x: x * 90 + 45, z: z * 90 + 45, t })
   }
   const venues = streetSigns().map((p) => ({ p }))
-  const crowd = pedestrians(city),
-    drive = traffic(city, mat)
+  const autoPaint = new T.MeshPhongMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+    shininess: 46,
+    specular: 0x535763,
+  })
+  finish(autoPaint, 'cars')
+  const shadows = contactShadows(city)
+  const crowd = pedestrians(city, shadows),
+    drive = traffic(city, autoPaint, shadows)
   return {
     city,
     update(s, time) {
       showGround(s)
+      roads(s)
+      markings(s)
+      sidewalks(s)
       outer(s)
       const snowy = s.weather === 'snow'
-      trees.color.set(snowy ? 0xe3ecfe : 0xddddce)
-      roadMat.color.set(snowy ? 0xffffff : s.weather === 'rain' ? 0x9bb1c7 : 0xffffff)
+      trees.color.set(snowy ? 0xe3ecfe : 0x91ad9b)
+      wet.value = s.weather === 'rain' ? 1 : 0
+      roadMat.color.set(snowy ? 0xffffff : s.weather === 'rain' ? 0x8896a2 : 0xffffff)
       roadMat.emissive.set(snowy ? 0x838b94 : 0)
       mat.emissive.set(snowy ? 0x252933 : 0)
+      shadows.mesh.count = 0
       crowd(s, time)
       drive(s, time)
+      shadows.mesh.instanceMatrix.needsUpdate = true
       for (const sector of sectors) {
         const { root, x, z, t } = sector
         const range = Math.hypot(x - s.x, z - s.y)
-        root.visible = range < 198
+        root.visible = range < quality.range
+        if (!root.visible && range < quality.range + 182 && !sector.distant && t.houses.length) {
+          const distant = new Batch()
+          for (const [ring, levels, , id] of t.houses) {
+            const floors = levels || 4
+            for (let j = 0; j < ring.length; j++) {
+              const [x, z] = ring[j],
+                [u, v] = ring[(j + 1) % ring.length]
+              const h = floors * 3.2
+              distant.quad(
+                [u, -0.8, v],
+                [x, -0.8, z],
+                [x, h, z],
+                [u, h, v],
+                plaster[id % 8],
+                Math.max(1, Math.round(Math.hypot(x - u, z - v) / 3)) / 4,
+                floors / 4,
+              )
+            }
+          }
+          sector.distant = distant.build(city, facade, false)
+        }
+        if (sector.distant) sector.distant.visible = !root.visible && range < quality.range + 182
+        if (range < 125) for (const [x, z, a] of t.parked) shadows.stamp(x, z, -a)
+        if (range < 95)
+          for (const p of t.items) {
+            if (p.kind === 'cart') shadows.stamp(p.x, p.y, -p.h, 0.76, 0.27)
+            else if (p.kind === 'tree') shadows.stamp(p.x, p.y, p.h, 0.49, 0.27)
+          }
         if (root.visible && t.detail) {
           for (const p of t.items) furniture(t.detail, t.foliage, plant, p)
-          for (const args of t.parked) car(t.detail, ...args)
-          t.detail.build(root, mat)
+          const parking = new Batch()
+          for (const args of t.parked) car(parking, ...args)
+          parking.build(root, autoPaint)
+          sector.detail = t.detail.build(root, mat)
           t.foliage.build(root, trees)
           sector.ids = t.houses.map((h) => h[3])
           t.detail = t.foliage = null
         }
+        if (sector.detail) sector.detail.visible = range < quality.detail + 18
         if (root.visible && !sector.blocks) {
           sector.blocks = group(root)
           const shell = new Batch()
           const walls = new Batch()
-          for (const house of t.houses) building(shell, walls, ...house)
+          const panes = new Batch()
+          for (const house of t.houses) building(shell, walls, panes, ...house)
+          panes.build(sector.blocks, glazing, false)
           shell.build(sector.blocks, mat)
           walls.build(sector.blocks, facade)
         }
-        if (range > 235 && sector.blocks) {
+        if (root.visible)
+          for (const m of root.children) {
+            if (m.isMesh) m.castShadow = range < 120
+            else if (m === sector.blocks)
+              for (const shell of m.children)
+                shell.castShadow = range < 120 && shell.material !== glazing
+          }
+        if (range > quality.range + 38 && sector.blocks) {
           for (const mesh of sector.blocks.children) mesh.geometry.dispose()
           root.remove(sector.blocks)
           sector.blocks = null
         }
-        if (range < 133 && !sector.fronts) {
+        if (range < quality.detail && !sector.fronts) {
           sector.fronts = group(root)
           sector.windows = paintFronts(sector.fronts, sector.ids, t.stops, mat)
         }
         if (sector.fronts) {
-          sector.fronts.visible = range < 133
-          if (range > 170) {
+          sector.fronts.visible = range < quality.detail
+          if (range > quality.detail + 38) {
             for (const mesh of sector.fronts.children) {
               mesh.geometry.dispose()
               if (mesh.material !== mat && mesh.material !== sector.windows) {

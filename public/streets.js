@@ -1,17 +1,44 @@
+import { config } from './settings.js?v=5'
+import { finish } from './lighting.js?v=5'
 import * as T from './three/three.module.min.js'
-import { Batch, texture } from './geometry.js?v=4'
+import { Batch, texture } from './geometry.js?v=5'
 import data from './ankara.js?v=3'
 
+const photos = new Map()
 export function photo(file) {
-  const tex = new T.TextureLoader().load(new URL(file, import.meta.url).href)
+  if (photos.has(file)) return photos.get(file)
+  const fallback = texture(2, 2, (g) => {
+    if (file === 'cinar.webp') return
+    g.fillStyle =
+      {
+        'asfalt.webp': '#84807b',
+        'asfalt-normal.webp': '#8080ff',
+        'parke.webp': '#928982',
+        'vitrin.webp': '#384048',
+      }[file] || '#cbc9c6'
+    g.fillRect(0, 0, 2, 2)
+  })
+  const tex = new T.Texture(fallback.image)
+  tex.needsUpdate = true
+  photos.set(file, tex)
+  new T.ImageLoader().load(new URL(file, import.meta.url).href, (img) => {
+    // Release any 2 x 2 WebGL storage before uploading the full-size image.
+    tex.dispose()
+    tex.image = img
+    tex.needsUpdate = true
+  })
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 4
   tex.wrapS = tex.wrapT = T.RepeatWrapping
   return tex
 }
 
+for (const file of ['asfalt.webp', 'parke.webp', 'pencere.webp', 'vitrin.webp', 'cinar.webp'])
+  photo(file)
+if (config.quality >= 2) photo('asfalt-normal.webp')
+
 // Each local x axis follows the facade. Positive z points out to the street.
-function frame(batch, x, z, angle) {
+export function frame(batch, x, z, angle) {
   const c = Math.cos(angle),
     s = Math.sin(angle)
   const at = (u, y, v) => [x + c * u + s * v, y, z - s * u + c * v]
@@ -64,7 +91,14 @@ function lettering(parent, labels) {
       }
       ctx.font = small ? 'bold 48px Arial' : '54px Barlow, sans-serif'
       ctx.fillStyle = fg
+      if (!small) {
+        ctx.shadowColor = '#000b'
+        ctx.shadowBlur = 4
+        ctx.shadowOffsetY = 4
+      }
       ctx.fillText(text, x + w / 2, y + 41, w - (small ? 18 : 34))
+      ctx.shadowColor = 'transparent'
+      ctx.shadowBlur = ctx.shadowOffsetY = 0
       image(batch, points, (x + 2) / width, 1 - (y + 78) / height, (w - 4) / width, 76 / height)
     }
   })
@@ -116,6 +150,29 @@ function shop(glass, labels, origin, w, name, type, idx, active) {
   labels.push({ points: face(0, 2.9, 0.399, w - 0.1, 0.72), text, bg: color, fg: '#fffaf2' })
   block(0, 2.47, 0.35, w, 0.04, 0.09, 0xf5d7a7)
   block(-Math.min(0.41, w * 0.045), 1.17, 0.22, 0.033, 0.62, 0.06, 0xeddfc5)
+  if (w > 2.35) {
+    const count = Math.ceil(w / 2.2)
+    block(0, 0.084, 0.24, w, 0.16, 0.42, 0x45474a)
+    block(0, 2.16, 0.194, w, 0.046, 0.05, 0x1f2329)
+    for (let i = 0; i <= count; i++) {
+      const x = (w - 0.079) * (i / count - 0.5)
+      block(x, 1.25, 0.209, 0.062, 2.55, 0.1, 0x272e34)
+    }
+    // Projecting illuminated cornice and recessed downlights.
+    block(0, 3.28, 0.315, w + 0.055, 0.081, 0.69, 0x343639)
+    for (let i = 0; i < count; i++)
+      block(w * ((i + 0.5) / count - 0.5), 3.22, 0.56, 0.21, 0.044, 0.096, 0xffe6a6)
+    for (let k of [-1, 1]) {
+      block(k * (w / 2 - 0.075), 1.24, 0.253, 0.125, 2.53, 0.21, 0x303538)
+      block(k * (w / 2 - 0.075), 1.26, 0.369, 0.026, 2.48, 0.024, 0xd3b28c)
+    }
+    if (w > 5 && idx % 3 === 0) {
+      const u = w / 2 - 0.26
+      block(u, 3.98, 0.34, 0.09, 0.065, 0.75, 0x333334)
+      block(u, 3.72, 0.68, 0.091, 0.67, 0.72, color)
+      for (const k of [-1, 1]) block(u, 3.72, 0.68 + k * 0.362, 0.11, 0.7, 0.05, 0xfaf0d2)
+    }
+  }
   if (type <= 1 && w > 3.2) {
     block(0, 2.41, 0.68, w, 0.09, 1.16, color)
     block(0, 2.34, 1.24, w, 0.2, 0.06, color)
@@ -212,7 +269,13 @@ export function streetDetails() {
   for (const [name, type, i, j, pt] of data.fronts) add(i, j, { name, type, pt })
   for (const [i, j, pt] of data.entries) add(i, j, { type: -1, pt })
   for (const [x, z, plaque, i, j] of data.numbers) if (i >= 0) add(i, j, { pt: [x, z], plaque })
-  const windows = new T.MeshBasicMaterial({ map: photo('vitrin.webp') })
+  const windows = new T.MeshPhongMaterial({
+    map: photo('vitrin.webp'),
+    emissive: 0x181612,
+    shininess: 60,
+    specular: 0x666666,
+  })
+  finish(windows, 'shop')
   return function paint(parent, ids, stops, mat) {
     const glass = new Batch(),
       batch = new Batch(),

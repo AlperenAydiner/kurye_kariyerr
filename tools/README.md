@@ -32,3 +32,9 @@ node tools/check.mjs
 `grid` desimetre cinsinden yumuşatılmış yüzey yüksekliğini taşır. Oyun bu değerleri 40 metrelik hücrelerde iki doğrultuda doğrusal olarak ara değerleyip 880 metreyi çıkarır. Yol kaplaması, araçlar, rota çizgisi ve kamera aynı yüzeyi kullanır. `perimeter` sınır dışındaki OSM yapılarını, `infill` yalnızca oyun için eklenen apartmanları içerir. Üretim sırasında sabit bir rastgelelik tohumu kullanılır. Böylece aynı konumda kaydedilen bir kariyer tekrar açıldığında engeller yer değiştirmez.
 
 `node tools/check.mjs` başlangıç noktalarını, ağaç ve tezgâh engellerini, hava durumuna göre sipariş sürelerini, bina girişlerini ve bir tam teslimat adresi döngüsünü denetler.
+
+## Ufuk ve grafik ayarları
+
+`python tools/horizon.py /tmp/glo30.tif` komutu, aynı yükseklik karosundan `public/ridges.js` dosyasını üretir. Bahçelievler merkezinden üç uzaklık aralığında 512 yöne bakılarak en yüksek görüş açıları hesaplanır. Karonun kuzeyinde görüş ışınları veri sınırında kesilir. Ufuk katmanlarının uzaklığı ve dikey ölçeği görsel amaçlıdır.
+
+Grafik düzeyi ana menüde Test ayarları → Şehir bölümündedir. Dört düzeyin çözünürlük, gölge haritası ve çizim mesafesi sınırları `public/lighting.js` içinde tanımlanır. Yüksek ve Ultra düzeyleri asfalt normal haritasını ve motor malzemelerinde çevre yansımasını kullanır. Cephe yansımaları temsili bir çevre dokusundan örneklenir. Oyunun çalışması için harici doku servisi gerekmez.

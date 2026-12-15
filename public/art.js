@@ -1,11 +1,12 @@
-import { height, grade } from './terrain.js?v=4'
-import { environment } from './weather.js?v=4'
+import { quality, reflect } from './lighting.js?v=5'
+import { height, grade } from './terrain.js?v=5'
+import { environment } from './weather.js?v=5'
 import * as T from './three/three.module.min.js'
-import { cityScene } from './city.js?v=4'
-import { interiors } from './interiors.js?v=4'
-import { person, motorcycle, parcel } from './models.js?v=4'
-import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js?v=4'
-import { mesh, group, texture } from './geometry.js?v=4'
+import { cityScene } from './city.js?v=5'
+import { interiors } from './interiors.js?v=5'
+import { person, motorcycle, parcel } from './models.js?v=5'
+import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js?v=5'
+import { mesh, group, texture } from './geometry.js?v=5'
 
 export const cameras = ['Takip', 'Geniş açı', 'Kask']
 export const turn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -70,15 +71,16 @@ function navigation(scene) {
 function setup(canvas) {
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: quality.shadow > 0,
     alpha: false,
     powerPreference: 'high-performance',
   })
-  renderer.shadowMap.enabled = true
+  renderer.shadowMap.enabled = !!quality.shadow
   renderer.shadowMap.type = T.PCFShadowMap
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(58, 1, 0.085, 800)
   scene.background = new T.Color(0x414757)
+  reflect(scene)
   const sky = environment(scene)
   const world = cityScene(scene),
     rooms = interiors(scene)
@@ -107,7 +109,7 @@ function setup(canvas) {
   )
   shade.rotation.x = -Math.PI / 2
   shade.castShadow = false
-  let resolution = 1.5,
+  let resolution = quality.dpr,
     slow = 0,
     frames = 0
   let heading = null,
@@ -144,7 +146,7 @@ function setup(canvas) {
     if (s.riding || !outside)
       heading += turn(heading, s.heading) * (1 - Math.exp(-dt * (helmet ? 16 : 7)))
     cameraBearing = heading + yaw
-    camera.fov = portrait ? 67 : 56
+    camera.fov = portrait ? 63 : 53
     let eye, focus
     if (anim?.kind === 'lift') {
       eye = new T.Vector3(0, 1.6, portrait ? 5.6 : 5)
@@ -169,8 +171,8 @@ function setup(canvas) {
       const wide = s.riding && s.camera === 1
       const h = loading ? s.parkAngle + Math.PI * 0.7 : heading + yaw
       const pos = loading ? point((s.x + s.park.x) / 2, (s.y + s.park.y) / 2) : s
-      const length = loading ? 4 : wide ? 8.6 : s.riding ? 4.85 : 4.35
-      const rise = loading ? 2.4 : wide ? 5.36 : s.riding ? 2.48 : 2.26
+      const length = loading ? 4 : wide ? 8.6 : s.riding ? 5.35 : 4.35
+      const rise = loading ? 2.4 : wide ? 5.36 : s.riding ? 2.35 : 2.26
       let d = length * (portrait ? 1.07 : 1)
       for (let t = 0.34; t < d; t += 0.22) {
         const p = ahead(pos, h, -t)
@@ -182,7 +184,7 @@ function setup(canvas) {
       eye = v(ahead(pos, h, -d), Math.max(1.36, rise + pitch * d))
       focus = v(
         ahead(pos, h, loading ? 0 : s.riding ? 2.69 : 0.55),
-        loading ? 1.02 : s.riding ? 1.12 : 1.36,
+        loading ? 1.02 : s.riding ? 1.1 : 1.36,
       )
       if (d < 1.14) {
         if (s.riding) rider.root.visible = false
@@ -211,11 +213,11 @@ function setup(canvas) {
       if (dt > 0.038) slow++
       if (++frames === 90) {
         if (slow > 52) resolution = Math.max(0.85, resolution - 0.2)
-        else if (slow < 4) resolution = Math.min(1.5, resolution + 0.1)
+        else if (slow < 4) resolution = Math.min(quality.dpr, resolution + 0.1)
         frames = slow = 0
       }
     }
-    const ratio = Math.min(window.devicePixelRatio, resolution, Math.sqrt(1250000 / (w * h)))
+    const ratio = Math.min(window.devicePixelRatio, resolution, Math.sqrt(quality.pixels / (w * h)))
     if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) {
       renderer.setPixelRatio(ratio)
       renderer.setSize(w, h, false)

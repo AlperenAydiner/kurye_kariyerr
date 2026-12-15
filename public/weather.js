@@ -1,8 +1,9 @@
+import { quality, skyline } from './lighting.js?v=5'
 import * as T from './three/three.module.min.js'
-import { height } from './terrain.js?v=4'
+import { height } from './terrain.js?v=5'
 
 const conditions = {
-  clear: [0xecdcc9, 0.00155, 0xffe9c6, 2.04, 1.81, 0.31],
+  clear: [0xe2e4df, 0.002, 0xffedd1, 2.58, 1.54, 0.43],
   clouds: [0xc5d1db, 0.0034, 0xf2f3ff, 1.1, 1.9, 0.65],
   rain: [0x8796a6, 0.0081, 0xbacde0, 0.56, 1.54, 0.91],
   snow: [0xe7eff6, 0.009, 0xe7ebff, 0.97, 2.03, 0.85],
@@ -77,11 +78,11 @@ export function environment(scene) {
    return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
    void main(){
     vec3 d=normalize(dir);
-    float sun=max(0.,dot(d,normalize(vec3(.46,.65,-.6))));
+    float sun=max(0.,dot(d,normalize(vec3(.52,.46,-.18))));
     vec2 p=1.8*d.xz/max(.06,d.y+.105)+vec2(clock*.012,clock*.007);
     float f=.53*noise(p)+.27*noise(p*2.17)+.13*noise(p*4.51)+.07*noise(p*9.3);
     float a=smoothstep(.74-.56*clouds,.94-.56*clouds,f);
-    vec3 clear=mix(vec3(.42,.73,1.),vec3(.055,.27,.65),smoothstep(.0,.74,d.y));
+    vec3 clear=mix(vec3(.55,.72,.92),vec3(.083,.25,.52),smoothstep(.0,.74,d.y));
     vec3 c=mix(clear,mix(horizon*.86,vec3(1.),f*(1.3-clouds)),a);
     c+=pow(sun,16.)*(1.-clouds)*vec3(.68,.43,.24)+pow(sun,620.)*2.*(1.-a);
     gl_FragColor=vec4(mix(horizon,c,smoothstep(-.04,.21,d.y)),1.);
@@ -90,12 +91,13 @@ export function environment(scene) {
     }),
   )
   scene.add(sky)
-  const fill = new T.HemisphereLight(0xfff7ef, 0xd8d2c8, 1.85)
+  const hills = skyline(scene)
+  const fill = new T.HemisphereLight(0xe3efff, 0xe7d0b4, 1.85)
   const sun = new T.DirectionalLight(0xffe6bd, 2.11)
-  sun.castShadow = true
+  sun.castShadow = !!quality.shadow
   Object.assign(sun.shadow.camera, { left: -33, right: 33, bottom: -33, top: 33, near: 1, far: 175 })
   sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.mapSize.set(1024, 1024)
+  sun.shadow.mapSize.set(quality.shadow, quality.shadow)
   sun.shadow.bias = -0.00034
   sun.shadow.normalBias = 0.034
   scene.add(sun, fill, sun.target)
@@ -104,6 +106,7 @@ export function environment(scene) {
   return (s, camera, time) => {
     const outside = s.scene === 'city'
     const [fog, density, color, power, light, cloud] = conditions[s.weather] || conditions.clear
+    hills(s, camera)
     sky.position.copy(camera.position)
     sky.visible = outside
     uniforms.clock.value = time / 1000
@@ -114,7 +117,7 @@ export function environment(scene) {
     const x = Math.round(s.x),
       z = Math.round(s.y),
       y = outside ? height(x, z) : 0
-    sun.position.set(x + 38, y + 62, z - 34)
+    sun.position.set(x + 52, y + 46, z - 18)
     sun.target.position.set(x, y, z)
     sun.intensity = outside ? power : 2.11
     sun.color.set(outside ? color : 0xffe6bd)

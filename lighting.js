@@ -1,4 +1,4 @@
-import { illuminate, darkness } from './night.js?v=9'
+import { illuminate, darkness } from './night.js?v=11'
 import * as T from './three/three.module.min.js'
 import { texture, Batch, group } from './geometry.js?v=9'
 import { config } from './settings.js?v=9'

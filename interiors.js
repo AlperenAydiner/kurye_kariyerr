@@ -1,6 +1,6 @@
 import { box, ball, group, tube, sign } from './geometry.js?v=9'
 import { person } from './models.js?v=9'
-import { doors } from './world.js?v=9'
+import { doors } from './world.js?v=11'
 
 const wood = 0x99513a,
   trim = 0x372936,
@@ -72,10 +72,59 @@ function shop(g) {
     }
   }
 }
+function apartment(g) {
+  const teal = 0x23666c,
+    sheet = 0xfff7e5,
+    oak = 0x884d32
+  // Bed, stitched quilt, pillows and bedside lamps
+  box(g, oak, 0, 0.76, -3.78, 2.55, 1.5, 0.18)
+  box(g, oak, 0, 0.19, -2.66, 2.4, 0.36, 2.1)
+  box(g, sheet, 0, 0.46, -2.66, 2.35, 0.25, 2.08)
+  box(g, teal, 0, 0.56, -2.31, 2.46, 0.26, 1.47)
+  box(g, 0x5aa6a5, 0, 0.71, -2.93, 2.47, 0.07, 0.25)
+  for (const side of [-1, 1]) {
+    ball(g, sheet, side * 0.58, 0.68, -3.37, 0.52, 0.14, 0.25)
+    const x = side * 1.64
+    box(g, oak, x, 0.3, -3.33, 0.66, 0.6, 0.64)
+    box(g, cream, x, 0.39, -3, 0.56, 0.21, 0.05)
+    tube(g, trim, x, 0.79, -3.33, 0.05, 0.4)
+    tube(g, 0xffc369, x, 1.09, -3.33, 0.23, 0.35)
+  }
+  box(g, 0xb35337, 0, 0.014, 0.57, 4.72, 0.025, 3.4)
+  box(g, 0xf7c785, 0, 0.03, 0.57, 4.5, 0.01, 3.15)
+  box(g, 0xa04032, 0, 0.04, 0.57, 4.38, 0.01, 3.03)
+  for (const x of [-1.28, 0, 1.28]) {
+    box(g, 0xf4b972, x, 0.053, 0.57, 0.82, 0.01, 0.82).rotation.y = Math.PI / 4
+    box(g, teal, x, 0.064, 0.57, 0.57, 0.01, 0.57).rotation.y = Math.PI / 4
+  }
+  // A framed Ankara skyline
+  box(g, trim, 0, 2.49, -3.92, 2.75, 1.28, 0.09)
+  box(g, 0xf29c62, 0, 2.49, -3.85, 2.56, 1.12, 0.05)
+  ball(g, cream, 0.6, 2.69, -3.8, 0.23, 0.23, 0.02)
+  for (let i = -6; i <= 6; i++) {
+    const h = 0.14 + ((i * i) % 7) * 0.07
+    box(g, trim, i * 0.19, 1.93 + h / 2, -3.77, 0.19, h, 0.04)
+  }
+  box(g, trim, -0.21, 2.4, -3.74, 0.06, 0.94, 0.035)
+  box(g, trim, -0.21, 2.63, -3.74, 0.33, 0.13, 0.035)
+  // Wardrobe, reading nook and plants
+  for (const side of [-1, 1]) {
+    plant(g, side * 3.95, -3.28)
+    box(g, oak, -4.31, 1.28, side * 0.75, 1.14, 2.56, 1.48)
+    box(g, 0xd9a274, -3.72, 1.29, side * 0.75, 0.07, 2.34, 1.36)
+    box(g, trim, -3.66, 1.29, side * 0.2, 0.1, 0.42, 0.065)
+    box(g, teal, 4.08, 0.52, side * 1.28, 1.4, 1, 0.25)
+    box(g, 0x57a4a2, 4.12, 0.47, side * 0.57, 1.28, 0.26, 1.12)
+    box(g, cream, 4.36, 0.88, side * 0.83, 0.21, 0.55, 0.54).rotation.z = -0.2
+  }
+  box(g, teal, 4.15, 0.22, 0, 1.41, 0.4, 2.65)
+  box(g, teal, 4.7, 0.88, 0, 0.3, 0.86, 2.65)
+}
 export function interiors(parent) {
   const rooms = {}
-  for (const id of ['shop', 'lobby', 'floor']) rooms[id] = base(parent, id)
+  for (const id of ['shop', 'lobby', 'floor', 'flat']) rooms[id] = base(parent, id)
   shop(rooms.shop)
+  apartment(rooms.flat)
   const lobby = rooms.lobby
   for (const s of [-1, 1]) {
     box(lobby, metal, s * 0.61, 1.3, -3.88, 1.18, 2.6, 0.2)

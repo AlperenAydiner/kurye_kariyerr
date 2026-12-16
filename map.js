@@ -1,9 +1,10 @@
+import { residence } from './duty.js?v=11'
 import { sunlight } from './shift.js?v=10'
 import { islands, fences } from './surfaces.js?v=9'
 import land from './relief.js?v=4'
 import { config } from './settings.js?v=9'
 import data from './ankara.js?v=3'
-import { distance, clamp, inside } from './world.js?v=9'
+import { distance, clamp, inside } from './world.js?v=11'
 const base = document.createElement('canvas')
 base.width = 2048
 base.height = 2450
@@ -148,6 +149,8 @@ export function map(canvas, s, points, full = false) {
       c.strokeText(text, u, v)
       c.fillText(text, u, v)
     }
+    if (s.stage !== 'free')
+      label('Evim', residence.x, residence.y - 25 / k, 28, 'residence', '#116455')
     if (config.landmark) label('Anıtkabir', 1540, 40, 30)
     if (focus.scale >= 8) {
       for (const [x, y, no] of data.numbers) label(no, x, y, 30, x + ',' + y, '#0b4483')
@@ -206,6 +209,27 @@ export function map(canvas, s, points, full = false) {
       ? 1
       : Math.min(1, 103 / Math.max(Math.abs(s.x - target.x), Math.abs(s.y - target.y)))
     dot(s.x + (target.x - s.x) * f, s.y + (target.y - s.y) * f, 14, '#ffcb15')
+  }
+  if (s.stage !== 'free') {
+    c.save()
+    c.translate(...pos(residence.x, residence.y))
+    c.fillStyle = '#127368'
+    c.lineWidth = 3
+    c.strokeStyle = '#fffbe6'
+    c.beginPath()
+    c.moveTo(-14, -1)
+    c.lineTo(0, -14)
+    c.lineTo(14, -1)
+    c.lineTo(11, -1)
+    c.lineTo(11, 12)
+    c.lineTo(-11, 12)
+    c.lineTo(-11, -1)
+    c.closePath()
+    c.fill()
+    c.stroke()
+    c.fillStyle = '#fffbe6'
+    c.fillRect(-3, 1, 6, 11)
+    c.restore()
   }
   if (!s.riding && distance(s, s.park) > 4) dot(s.park.x, s.park.y, 10, '#ff592b')
   c.save()

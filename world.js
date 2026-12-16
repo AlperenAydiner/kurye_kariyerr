@@ -298,6 +298,10 @@ export function valid(scene, x, y) {
       )
     )
   if (Math.abs(x) > 4.65 || Math.abs(y) > 3.65) return false
+  if (scene === 'flat') {
+    const side = Math.abs(x)
+    return !(side < 2.15 && y < -1.25) && !(side > 3.1 && y < 2.15)
+  }
   if (scene === 'shop')
     return y >= -1.68 && !(Math.abs(x) > 1.7 && Math.abs(x) < 4.36 && Math.abs(y - 0.9) < 1.32)
   if (scene === 'lobby') return !(Math.abs(x) > 3.45 && Math.abs(y) < 2.2)

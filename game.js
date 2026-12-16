@@ -136,6 +136,7 @@ const persist = () => {
     save(key, s)
   }
 }
+const weatherLabel = () => (s.weather === 'clear' ? 'Açık hava' : climates[s.weather])
 function setWeather() {
   s.weather = weather(s.weather)
   nextWeather = elapsed + (70 + Math.random() * 80) * 1000
@@ -531,12 +532,12 @@ function job() {
       s.stop === tour.length - 1 ? 'Turu bitir' : 'Sonraki durak',
     ]
   if (s.stage === 'free')
-    return [null, bikes[s.bike].name, climates[s.weather] + ' · Serbest sürüş', 'Test menüsü']
+    return [null, bikes[s.bike].name, weatherLabel() + ' · Serbest sürüş', 'Test menüsü']
   if (s.stage === 'wait')
     return [
       null,
       'Sipariş bekleniyor',
-      climates[s.weather] + ' · ' + Math.max(0, Math.ceil((s.readyAt - Date.now()) / 1000)) + ' sn',
+      weatherLabel() + ' · ' + Math.max(0, Math.ceil((s.readyAt - Date.now()) / 1000)) + ' sn',
       'Harita',
     ]
 
@@ -1199,7 +1200,7 @@ function loop(time) {
     } else if (!s.incident) {
       if (s.stop == null && config.weather === 'random' && elapsed >= nextWeather) {
         setWeather()
-        notify(climates[s.weather])
+        notify(weatherLabel())
         refresh()
       }
       if (s.stage === 'wait') {

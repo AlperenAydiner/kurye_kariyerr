@@ -1244,3 +1244,89 @@ small {
     margin-top: 9px;
   }
 }
+
+#stats {
+  gap: 9px;
+  padding: 0 10px;
+}
+#stats span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#stats i {
+  width: 11px;
+  height: 11px;
+  background: #ffc53f;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #ffc53faa;
+}
+#stats.night i {
+  background: transparent;
+  box-shadow: inset 4px -2px #a7dbff;
+}
+#stats.night time {
+  color: #bce4ff;
+}
+.daily {
+  position: relative;
+  margin-top: 7px;
+  padding-bottom: 6px;
+  font: 12px Barlow;
+  color: #e6eafa;
+}
+.daily:before,
+.daily i {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: #444954;
+  border-radius: 3px;
+}
+.daily i {
+  background: var(--gold);
+}
+@media (max-width: 382px), (max-height: 540px) {
+  #stats {
+    padding: 0 6px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  #stats span {
+    font-size: 17px;
+  }
+  .daily {
+    margin-top: 4px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 355px) {
+  .hud {
+    gap: 4px;
+  }
+  .hud .square {
+    width: 35px;
+  }
+  #stats i {
+    display: none;
+  }
+}
+
+#game.tour:not(.incident) .hud #stats {
+  display: flex;
+  position: absolute;
+  top: 50px;
+  pointer-events: none;
+  height: 27px;
+  padding: 0 6px;
+}
+#game.tour #stats span {
+  font-size: 16px;
+}
+#game.tour #stats b,
+#game.tour #stats i {
+  display: none;
+}

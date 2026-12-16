@@ -1,6 +1,6 @@
 import * as T from './three/three.module.min.js'
-import { group, box, tube, ball, sign, texture } from './geometry.js?v=8'
-import { person } from './models.js?v=8'
+import { group, box, tube, ball, sign, texture } from './geometry.js?v=9'
+import { person } from './models.js?v=9'
 
 const dark = 0x1c2732,
   steel = 0x414e56,

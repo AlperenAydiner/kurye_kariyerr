@@ -7,8 +7,8 @@ import {
   remaining,
   sentence,
   tickCases,
-} from '../public/incidents.js?v=8'
-import { nearby, body, struckWalker } from '../public/contacts.js?v=8'
+} from '../public/incidents.js?v=9'
+import { nearby, body, struckWalker } from '../public/contacts.js?v=9'
 
 const player = { velocity: 14, stage: 'deliver', order: { home: 22 }, cargo: true }
 const walker = { seed: 5, x: 0, y: -1.25, radius: 0.31 }

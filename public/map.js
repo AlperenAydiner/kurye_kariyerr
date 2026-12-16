@@ -1,8 +1,9 @@
-import { islands, fences } from './surfaces.js?v=8'
+import { sunlight } from './shift.js?v=9'
+import { islands, fences } from './surfaces.js?v=9'
 import land from './relief.js?v=4'
-import { config } from './settings.js?v=8'
+import { config } from './settings.js?v=9'
 import data from './ankara.js?v=3'
-import { distance, clamp, inside } from './world.js?v=8'
+import { distance, clamp, inside } from './world.js?v=9'
 const base = document.createElement('canvas')
 base.width = 2048
 base.height = 2450
@@ -20,7 +21,18 @@ const parcels = data.houses.map(([ring, levels, kind, name], id) => {
     minY = Math.min(...ys),
     maxX = Math.max(...xs),
     maxY = Math.max(...ys)
-  return { id, ring, levels, name, minX, minY, maxX, maxY, x: (minX + maxX) / 2, y: (minY + maxY) / 2 }
+  return {
+    id,
+    ring,
+    levels,
+    name,
+    minX,
+    minY,
+    maxX,
+    maxY,
+    x: (minX + maxX) / 2,
+    y: (minY + maxY) / 2,
+  }
 })
 function basemap(ctx, center, k) {
   const half = 450 / k
@@ -105,7 +117,17 @@ export function map(canvas, s, points, full = false) {
     c.lineJoin = c.lineCap = 'round'
     basemap(c, center, k)
     c.restore()
-  } else c.drawImage(base, ...pos(-125 / 1.1, -1000), (base.width * k) / 1.1, (base.height * k) / 1.1)
+  } else
+    c.drawImage(base, ...pos(-125 / 1.1, -1000), (base.width * k) / 1.1, (base.height * k) / 1.1)
+  if (!full) {
+    // Dim the base only. Route, player and destination keep their original contrast.
+    c.save()
+    c.globalAlpha = sunlight(s).night * 0.79
+    c.globalCompositeOperation = 'multiply'
+    c.fillStyle = '#405679'
+    c.fillRect(0, 0, size, size)
+    c.restore()
+  }
   if (full) {
     const occupied = [],
       shown = new Set()
@@ -115,7 +137,8 @@ export function map(canvas, s, points, full = false) {
       c.font = size + 'px Barlow'
       const half = c.measureText(text).width / 2 + 8
       if (u < half || u > canvas.width - half) return
-      if (occupied.some(([a, b, w]) => Math.abs(u - a) < half + w && Math.abs(v - b) < size + 4)) return
+      if (occupied.some(([a, b, w]) => Math.abs(u - a) < half + w && Math.abs(v - b) < size + 4))
+        return
       shown.add(key)
       occupied.push([u, v, half])
       c.textAlign = 'center'
@@ -179,7 +202,9 @@ export function map(canvas, s, points, full = false) {
     c.strokeStyle = '#00ccff'
     c.stroke()
     const target = points.at(-1)
-    const f = full ? 1 : Math.min(1, 103 / Math.max(Math.abs(s.x - target.x), Math.abs(s.y - target.y)))
+    const f = full
+      ? 1
+      : Math.min(1, 103 / Math.max(Math.abs(s.x - target.x), Math.abs(s.y - target.y)))
     dot(s.x + (target.x - s.x) * f, s.y + (target.y - s.y) * f, 14, '#ffcb15')
   }
   if (!s.riding && distance(s, s.park) > 4) dot(s.park.x, s.park.y, 10, '#ff592b')

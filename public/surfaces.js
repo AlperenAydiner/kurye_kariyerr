@@ -1,6 +1,6 @@
-import blocks from './blocks.js?v=8'
-import { config } from './settings.js?v=8'
-import { height } from './terrain.js?v=8'
+import blocks from './blocks.js?v=9'
+import { config } from './settings.js?v=9'
+import { height } from './terrain.js?v=9'
 
 export const kerb = 0.17
 export const fences = blocks.fences.filter((f) => config.infill || !f[4])

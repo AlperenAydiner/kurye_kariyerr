@@ -1,7 +1,7 @@
-import { photo } from './streets.js?v=8'
-import { quality, skyline } from './lighting.js?v=8'
+import { photo } from './streets.js?v=9'
+import { quality, skyline } from './lighting.js?v=9'
 import * as T from './three/three.module.min.js'
-import { height } from './terrain.js?v=8'
+import { height } from './terrain.js?v=9'
 
 const conditions = {
   clear: [0xe2e4df, 0.002, 0xffedd1, 2.58, 1.54, 0.43],
@@ -27,7 +27,12 @@ function precipitation(scene) {
   }
   const rain = new T.LineSegments(
     particles(rainPositions),
-    new T.LineBasicMaterial({ color: 0xcceaff, transparent: true, opacity: 0.42, depthWrite: false }),
+    new T.LineBasicMaterial({
+      color: 0xcceaff,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    }),
   )
   const snow = new T.Points(
     particles(snowPositions),
@@ -52,11 +57,15 @@ function precipitation(scene) {
     for (let i = 0; i < count; i++) {
       const [x, z, y, k] = seeds[i]
       const u =
-        wrap(x + t * (r ? 2 : 0.65) + (!r ? Math.sin(t + k * 30) * 0.7 : 0) - camera.position.x, 36) -
+        wrap(
+          x + t * (r ? 2 : 0.65) + (!r ? Math.sin(t + k * 30) * 0.7 : 0) - camera.position.x,
+          36,
+        ) -
         18 +
         camera.position.x
       const v = wrap(z - camera.position.z, 36) - 18 + camera.position.z
-      const h = wrap(y - t * (r ? 15 + k * 5 : 1.6 + k) - camera.position.y, 19) - 6 + camera.position.y
+      const h =
+        wrap(y - t * (r ? 15 + k * 5 : 1.6 + k) - camera.position.y, 19) - 6 + camera.position.y
       attr.setXYZ(r ? i * 2 : i, u, h, v)
       if (r) attr.setXYZ(i * 2 + 1, u - 0.053, h + 0.42, v)
     }
@@ -70,6 +79,9 @@ export function environment(scene) {
     clock: { value: 0 },
     clouds: { value: 0.25 },
     horizon: { value: new T.Color() },
+    night: { value: 0 },
+    dusk: { value: 0 },
+    solarDirection: { value: new T.Vector3() },
   }
   const sky = new T.Mesh(
     new T.SphereGeometry(715, 36, 22),
@@ -81,6 +93,13 @@ export function environment(scene) {
         'varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: `varying vec3 dir; uniform float clock,clouds; uniform vec3 horizon;
    uniform sampler2D blue, grey;
+   uniform vec3 solarDirection;
+   uniform float night, dusk;
+   float hash31(vec3 p){
+     p=fract(p*.1031);
+     p+=dot(p,p.yzx+33.33);
+     return fract((p.x+p.y)*p.z);
+   }
    void main(){
     vec3 d=normalize(dir);
     vec2 uv=vec2(atan(d.z,d.x)*.159155+.5+clock*.00048,clamp(asin(max(0.,d.y))*.63662,.005,.995));
@@ -89,7 +108,26 @@ export function environment(scene) {
     vec3 c=mix(fair*1.16,mix(over,vec3(.76,.8,.85),.42),smoothstep(.44,.64,clouds));
     c=mix(c,horizon,.46*smoothstep(.65,.93,clouds));
     c*=1.-.46*smoothstep(.7,.93,clouds);
-    gl_FragColor=vec4(mix(horizon,c,smoothstep(-.008,.137,d.y)),1.);
+    float clearSky=1.-smoothstep(.43,.82,clouds);
+    vec3 darkSky=mix(vec3(.021,.042,.105),vec3(.002,.005,.022),smoothstep(.02,.83,d.y));
+    darkSky+=over*.010;
+    c=mix(c,darkSky,night);
+    float toward=dot(d,solarDirection);
+    float edge=exp(-3.65*max(0.,d.y));
+    vec3 amber=mix(vec3(.48,.18,.20),vec3(1.,.40,.085),smoothstep(.05,1.,toward));
+    c=mix(c,amber,dusk*edge*(.43+.43*clearSky));
+    c=mix(horizon,c,smoothstep(-.008,.145,d.y));
+    if (night>.001 && clearSky>.001) {
+      vec3 grid=d*228.;
+      float rnd=hash31(floor(grid));
+      float star=1.-smoothstep(.03,.26,length(fract(grid)-.5));
+      c+=vec3(.7,.79,1.)*step(.958,rnd)*star*night*clearSky*smoothstep(.05,.3,d.y);
+    }
+    float sun=smoothstep(.99969,.99978,toward);
+    float moon=smoothstep(.99949,.99960,-toward);
+    c+=vec3(1.,.8,.51)*clearSky*(sun+pow(max(0.,toward),110.)*.47)*(1.-night);
+    c+=vec3(.74,.84,1.)*clearSky*(moon+pow(max(0.,-toward),90.)*.12)*night;
+    gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
    }`,
     }),
@@ -99,7 +137,14 @@ export function environment(scene) {
   const fill = new T.HemisphereLight(0xe3efff, 0xe7d0b4, 1.85)
   const sun = new T.DirectionalLight(0xffe6bd, 2.11)
   sun.castShadow = !!quality.shadow
-  Object.assign(sun.shadow.camera, { left: -33, right: 33, bottom: -33, top: 33, near: 1, far: 175 })
+  Object.assign(sun.shadow.camera, {
+    left: -33,
+    right: 33,
+    bottom: -33,
+    top: 33,
+    near: 1,
+    far: 175,
+  })
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.mapSize.set(quality.shadow, quality.shadow)
   sun.shadow.bias = -0.00034
@@ -107,25 +152,58 @@ export function environment(scene) {
   scene.add(sun, fill, sun.target)
   scene.fog = new T.FogExp2(0xf6e5cc, 0.003)
   const fall = precipitation(scene)
-  return (s, camera, time) => {
+  const moonLight = new T.Color(0x90baff)
+  const gold = new T.Color(0xffa365)
+  const haze = new T.Color(0x223652)
+  const pink = new T.Color(0xfaa576)
+  const ambient = new T.Color(0x90adf8)
+  const pavement = new T.Color(0x655878)
+  return (s, camera, time, solar) => {
     const outside = s.scene === 'city'
     const [fog, density, color, power, light, cloud] = conditions[s.weather] || conditions.clear
-    buildings(s, camera, fog, density)
+    const { night, dusk, angle, elevation } = solar
+    const direction = uniforms.solarDirection.value
+    direction.set(Math.cos(angle), elevation * 0.82, elevation * 0.56).normalize()
+    uniforms.night.value = night
+    uniforms.dusk.value = dusk
     sky.position.copy(camera.position)
     sky.visible = outside
     uniforms.clock.value = time / 1000
     uniforms.clouds.value = cloud
-    uniforms.horizon.value.set(fog)
-    scene.fog.color.set(fog)
-    scene.fog.density = outside ? density : 0
+    const horizon = uniforms.horizon.value
+    horizon
+      .set(fog)
+      .lerp(haze, night)
+      .lerp(pink, dusk * (1 - cloud * 0.65))
+    scene.fog.color.copy(horizon)
+    scene.fog.density = outside ? density + night * 0.0022 : 0
+    buildings(s, camera, horizon, scene.fog.density)
+    if (scene.environment) scene.environmentIntensity = outside ? 0.58 - night * 0.51 : 0.58
     const x = Math.round(s.x),
       z = Math.round(s.y),
       y = outside ? height(x, z) : 0
-    sun.position.set(x + 52, y + 46, z - 18)
     sun.target.position.set(x, y, z)
-    sun.intensity = outside ? power : 2.11
-    sun.color.set(outside ? color : 0xffe6bd)
-    fill.intensity = outside ? light : 2.46
+    if (outside) {
+      // Shift the key light from sun to moon while the horizon is dim.
+      const sign = elevation >= 0 ? 1 : -1
+      sun.position.set(
+        x + direction.x * sign * 65,
+        y + Math.max(0.24, Math.abs(direction.y)) * 65,
+        z + direction.z * sign * 65,
+      )
+      sun.intensity = (power * (1 - night) + 0.34 * night) * Math.min(1, Math.abs(elevation) * 4)
+      sun.color.set(color).lerp(gold, dusk).lerp(moonLight, night)
+      fill.intensity = light * (1 - night) + 0.57 * night
+      fill.color.set(0xe3efff).lerp(ambient, night)
+      fill.groundColor.set(0xe7d0b4).lerp(pavement, night)
+    } else {
+      sun.position.set(x + 52, y + 46, z - 18)
+      sun.intensity = 2.11
+      sun.color.set(0xffe6bd)
+      fill.intensity = 2.46
+      fill.color.set(0xe3efff)
+      fill.groundColor.set(0xe7d0b4)
+    }
     fall(s, camera, time)
   }
 }

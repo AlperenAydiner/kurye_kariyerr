@@ -1,5 +1,5 @@
 import data from './ankara.js?v=3'
-import { islands } from './surfaces.js?v=8'
+import { islands } from './surfaces.js?v=9'
 
 const roads = new Map(),
   controls = new Map(),

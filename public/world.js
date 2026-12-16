@@ -1,8 +1,8 @@
-import { roadAt, signs } from './rules.js?v=8'
-import { blockedGap, islands, raised } from './surfaces.js?v=8'
-import { park, parkedAt } from './contacts.js?v=8'
-import { tour, avenuePoint } from './boulevard.js?v=8'
-import { config, starts } from './settings.js?v=8'
+import { roadAt, signs } from './rules.js?v=9'
+import { blockedGap, islands, raised } from './surfaces.js?v=9'
+import { park, parkedAt } from './contacts.js?v=9'
+import { tour, avenuePoint } from './boulevard.js?v=9'
+import { config, starts } from './settings.js?v=9'
 import land from './relief.js?v=4'
 import data from './ankara.js?v=3'
 
@@ -34,7 +34,8 @@ function entrance([name, food, building, edge, road, [wall, street], number]) {
     street: b,
     number,
     floors: data.houses[building][1],
-    address: data.roads[road][0] + (number && !food && !name.startsWith('No.') ? ' No. ' + number : ''),
+    address:
+      data.roads[road][0] + (number && !food && !name.startsWith('No.') ? ' No. ' + number : ''),
     curb: ahead(b, angle, -width * 0.32),
     ...ahead(a, angle, 1.25),
   }
@@ -76,7 +77,9 @@ export function inside(x, y, ring, buffer = 0) {
   return within
 }
 export function obstructed(x, y, radius = 0.32) {
-  return blockedGap(x, y, radius) || grid.get(tile(x, y))?.some((r) => inside(x, y, r, radius)) || false
+  return (
+    blockedGap(x, y, radius) || grid.get(tile(x, y))?.some((r) => inside(x, y, r, radius)) || false
+  )
 }
 export const scenery = []
 const streetGrid = new Map()
@@ -97,7 +100,9 @@ function streetItem(kind, x, y, h, seed) {
     return
   const radius = kind === 'cart' ? 1 : kind === 'cabinet' ? 0.61 : kind === 'tree' ? 0.24 : 0.12
   if (obstructed(x, y, radius + 0.35) || streetObstacle(x, y, kind === 'sign' ? 0.8 : 3)) return
-  if (places.some((p) => distance(p, { x, y }) + distance(p.curb, { x, y }) < distance(p, p.curb) + 3))
+  if (
+    places.some((p) => distance(p, { x, y }) + distance(p.curb, { x, y }) < distance(p, p.curb) + 3)
+  )
     return
   if (data.stops.some(([u, v]) => Math.hypot(u - x, v - y) < 3.5)) return
   const item = { x, y, h, kind, radius, seed }
@@ -184,7 +189,11 @@ for (const { a, b, w, len, h } of roadSegments) {
       const p = ahead(ahead(a, h, d), facing, w / 2 + (kind === 'cart' ? 2.15 : 1.58))
       if (
         roadSegments.some(({ a, b, w, len }) => {
-          const t = clamp(((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (len * len), 0, 1)
+          const t = clamp(
+            ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (len * len),
+            0,
+            1,
+          )
           return (
             (p.x - a.x - (b.x - a.x) * t) ** 2 + (p.y - a.y - (b.y - a.y) * t) ** 2 <
             (w / 2 + 1.03) ** 2
@@ -265,7 +274,9 @@ if (config.traffic)
                 : type === 7
                   ? 0xffad0e
                   : avenue
-                    ? [0xdedede, 0xbcbec2, 0x30333c, 0x952731, 0xf2f2ef, 0x606569, 0xf8f6ee][seed % 7]
+                    ? [0xdedede, 0xbcbec2, 0x30333c, 0x952731, 0xf2f2ef, 0x606569, 0xf8f6ee][
+                        seed % 7
+                      ]
                     : [0xf7f2ed, 0x772529, 0x6a7377, 0x293e55, 0xe8e5dc, 0xbbbcc0][seed % 6],
               type,
             ])
@@ -306,7 +317,12 @@ for (const [name, width, mode, line] of data.roads) {
     const a = junction(line[i - 1]),
       b = junction(line[i])
     const length = distance(a, b)
-    if (length < 0.01 || !valid('city', a.x, a.y) || !valid('city', b.x, b.y) || !clear(a, b, 'city'))
+    if (
+      length < 0.01 ||
+      !valid('city', a.x, a.y) ||
+      !valid('city', b.x, b.y) ||
+      !clear(a, b, 'city')
+    )
       continue
     const edge = { a, b, length, name, width, oneWay: mode === 1 }
     edges.push(edge)
@@ -331,13 +347,23 @@ export function nearest(p) {
   return best
 }
 
+export function roadDistance(start, end) {
+  let d = 0,
+    prev = start
+  for (const p of roadRoute(start, end)) {
+    d += distance(prev, p)
+    prev = p
+  }
+  return d
+}
 // Split the start and end segments at their projections, respecting mapped one-way streets.
 function roadRoute(start, end, ignoreDirection = false) {
   const first = nearest(start),
     last = nearest(end)
   const src = first.edge,
     dst = last.edge
-  if (src === dst && (ignoreDirection || !src.oneWay || first.t <= last.t)) return [first, last, end]
+  if (src === dst && (ignoreDirection || !src.oneWay || first.t <= last.t))
+    return [first, last, end]
   const costs = new Map(),
     prev = new Map(),
     pending = new Set()
@@ -384,7 +410,8 @@ function roadRoute(start, end, ignoreDirection = false) {
 function clear(a, b, scene) {
   const length = distance(a, b)
   for (let d = 0.25; d < length; d += 0.25) {
-    if (!valid(scene, a.x + ((b.x - a.x) * d) / length, a.y + ((b.y - a.y) * d) / length)) return false
+    if (!valid(scene, a.x + ((b.x - a.x) * d) / length, a.y + ((b.y - a.y) * d) / length))
+      return false
   }
   return true
 }
@@ -447,7 +474,9 @@ function lanePath(path) {
 }
 export function route(start, end, scene, riding) {
   let path =
-    scene === 'city' && (riding || distance(start, end) > 45) ? roadRoute(start, end, !riding) : [end]
+    scene === 'city' && (riding || distance(start, end) > 45)
+      ? roadRoute(start, end, !riding)
+      : [end]
   if (riding && scene === 'city' && path.length > 2) path = lanePath(path)
   const output = []
   let current = start

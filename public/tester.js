@@ -7,7 +7,7 @@ import {
   cars,
   climates,
   staticKeys,
-} from './settings.js?v=8'
+} from './settings.js?v=9'
 import { $, icon, save } from './ui.js?v=4'
 
 export function tester({ open, close, companies, cameras, key, hasSave, onApply }) {
@@ -83,7 +83,8 @@ export function tester({ open, close, companies, cameras, key, hasSave, onApply 
         [1.55, 'Hızlı'],
       ]) +
       toggle('center', 'Sürüşte geri ortala (1,6 sn)') +
-      toggle('assist', 'Şerit takibi')
+      toggle('assist', 'Şerit takibi') +
+      toggle('highBeam', 'Gece uzun far')
     )
   }
   function bindFields() {
@@ -160,6 +161,12 @@ export function tester({ open, close, companies, cameras, key, hasSave, onApply 
     } else if (tab === 1) {
       html += list('quality', 'Grafik kalitesi', ['Düşük', 'Orta', 'Yüksek', 'Ultra'])
       html += select('weather', 'Hava', Object.entries(climates))
+      html += select('startHour', 'Serbest sürüş ve tur saati', [
+        [6, '06.00 · Şafak'],
+        [12, '12.00 · Öğle'],
+        [18, '18.00 · Gün batımı'],
+        [22, '22.00 · Gece'],
+      ])
       html += list('traffic', 'Trafik', ['Kapalı', 'Sakin', 'Canlı', 'Yoğun'])
       html += select('car', 'Otomobiller', [[-1, 'Karışık'], ...cars.map((t, i) => [i, t])])
       html += list('crowd', 'Yayalar', ['Kapalı', 'Az', 'Normal', 'Kalabalık'])

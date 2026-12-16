@@ -1,19 +1,24 @@
-import { roadAt, instruction, permitted } from './rules.js?v=8'
-import { passable, passAround } from './motion.js?v=8'
 import {
-  crash,
+  initShift,
   gameDay,
-  advanceCase,
-  caseText,
-  remaining,
-  tickCases,
-  durations,
-} from './incidents.js?v=8'
-import { nearby, struckWalker } from './contacts.js?v=8'
-import { tour } from './boulevard.js?v=8'
-import { config, optionsKey, weather, climates, bikes, starts, orderDelay } from './settings.js?v=8'
-import { tester } from './tester.js?v=8'
-import { grade } from './terrain.js?v=8'
+  clock,
+  hour,
+  rollover,
+  reward,
+  fee,
+  target as packageGoal,
+  bonus,
+  goal,
+} from './shift.js?v=9'
+import { dispatch } from './dispatch.js?v=9'
+import { roadAt, instruction, permitted } from './rules.js?v=9'
+import { passable, passAround } from './motion.js?v=9'
+import { crash, advanceCase, caseText, remaining, tickCases, durations } from './incidents.js?v=9'
+import { nearby, struckWalker } from './contacts.js?v=9'
+import { tour } from './boulevard.js?v=9'
+import { config, optionsKey, weather, climates, bikes, starts, orderDelay } from './settings.js?v=9'
+import { tester } from './tester.js?v=9'
+import { grade } from './terrain.js?v=9'
 import {
   $,
   icon,
@@ -45,16 +50,16 @@ import {
   valid,
   nearest,
   route,
-} from './world.js?v=8'
-import { draw, cameras, turn, cameraBearing } from './art.js?v=8'
-import { map, atlasControls } from './map.js?v=8'
+} from './world.js?v=9'
+import { draw, cameras, turn, cameraBearing } from './art.js?v=9'
+import { map, atlasControls } from './map.js?v=9'
 
 const companies = [
-  { name: 'Yemeksepeti', color: '#ec1854', rate: 95, tip: 20, tag: 'YS' },
-  { name: 'Trendyol Go', color: '#ff6a0c', rate: 105, tip: 10, tag: 'GO' },
-  { name: 'Getir', color: '#6642bc', rate: 90, tip: 30, tag: 'g' },
-  { name: 'Götür', color: '#029579', rate: 100, tip: 15, tag: 'G' },
-  { name: 'Migros Yemek', color: '#ed4921', rate: 110, tip: 5, tag: 'M' },
+  { name: 'Yemeksepeti', color: '#ec1854', tip: 20, tag: 'YS' },
+  { name: 'Trendyol Go', color: '#ff6a0c', tip: 10, tag: 'GO' },
+  { name: 'Getir', color: '#6642bc', tip: 30, tag: 'g' },
+  { name: 'Götür', color: '#029579', tip: 15, tag: 'G' },
+  { name: 'Migros Yemek', color: '#ed4921', tip: 5, tag: 'M' },
 ]
 const customers = ['Deniz', 'Zeynep', 'Ali', 'Cem', 'İpek', 'Ayşe', 'Burak', 'Elif', 'Berk', 'Oya']
 const equipment = [
@@ -146,8 +151,9 @@ function nextOrder() {
 
 function newOrder() {
   s.readyAt = 0
-  const shop = shops[(s.offers * 7 + 1) % shops.length]
-  const home = homes[(s.offers * 13 + 9) % homes.length]
+  const [shop, home] = dispatch(s)
+  s.recentHomes = [...(s.recentHomes || []), home.id].slice(-8)
+  s.lastShop = shop.id
   s.order = {
     shop: shop.id,
     home: home.id,
@@ -163,7 +169,7 @@ function newOrder() {
 }
 const equipped = (i) => config.gear || s.gear.includes(i)
 function pay() {
-  return company().rate + company().tip + (equipped(0) ? 25 : 0) + (equipped(2) ? 45 : 0)
+  return fee + (equipped(0) ? 25 : 0) + (equipped(2) ? 45 : 0)
 }
 function offer() {
   const shop = places[s.order.shop],
@@ -176,6 +182,7 @@ function offer() {
       <span>${company().name}<strong>${shop.food}</strong></span><h3>${cash(pay())}</h3></div>
     <div class="tip">${icon('box')}<span><h3>${shop.name}</h3>${shop.address}</span></div>
     <div class="tip">${icon('pin')}<span><h3>${home.name}</h3>${home.address} · Kat ${s.order.floor}</span></div>
+    <p>${progressText()}</p>
     ${go('accept', 'SİPARİŞİ KABUL ET', 'check')}
     ${chip('skip', 'Sonraki sipariş', 'next')}`,
   )
@@ -201,7 +208,7 @@ function visit(i) {
   rideBack = auto = false
   refresh()
 }
-function start(guided = config.mode === 'tour', rehearsal = false) {
+function start(guided = config.mode === 'tour', rehearsal = false, nightRide = false) {
   $('home').hidden = true
   $('game').hidden = false
   nearby.length = 0
@@ -209,7 +216,7 @@ function start(guided = config.mode === 'tour', rehearsal = false) {
   nextPass = 0
   playing = true
   closePanel()
-  free = guided || rehearsal || config.mode === 'free'
+  free = guided || rehearsal || nightRide || config.mode === 'free'
   $('game').classList.toggle('tour', guided)
   s = free ? null : career
   const fresh = !s
@@ -235,6 +242,7 @@ function start(guided = config.mode === 'tour', rehearsal = false) {
       order: null,
     }
   }
+  initShift(s, nightRide ? 22 : rehearsal ? 12 : free ? config.startHour : 6)
   s.bike = config.bike
   s.camera = config.camera
   s.velocity = 0
@@ -245,6 +253,7 @@ function start(guided = config.mode === 'tour', rehearsal = false) {
   lastLabel = ''
   previousFrame = ''
   setWeather()
+  if (nightRide) s.weather = 'clear'
   if (!guided) s.pan = 0
   if (rehearsal) {
     s.rehearsal = true
@@ -262,6 +271,7 @@ function start(guided = config.mode === 'tour', rehearsal = false) {
     if (s.stage === 'offer') offer()
   }
   if (!s.incident) showCase()
+  updateClock()
   persist()
 }
 function choose() {
@@ -269,7 +279,7 @@ function choose() {
     'choose',
     'ŞİRKETİNİ SEÇ',
     `
-    <p>Hangi şirketle işe başlayacaksın?</p>
+    <p>3 paketle 3.000 ₺, 4 paketle 3.900 ₺ kazan. Üçüncü pakette 300 ₺ prim var.</p>
     ${companies
       .map(
         (
@@ -277,7 +287,7 @@ function choose() {
           i,
         ) => `<button class="row ${i === companyIndex ? 'selected' : ''}" data-company="${i}" aria-pressed="${i === companyIndex}">
       <div class="tag" style="background:${c.color}">${c.tag}</div>
-      <span><strong>${c.name}</strong><small>${cash(c.rate)} ücret + ${cash(c.tip)} bahşiş</small></span>
+      <span><strong>${c.name}</strong><small>${cash(fee - c.tip)} ücret + ${cash(c.tip)} bahşiş</small></span>
       ${i === companyIndex ? icon('check') : ''}</button>`,
       )
       .join('')}
@@ -364,7 +374,11 @@ function help() {
     ],
     [
       'walk',
-      'Yaya kazalarında polis tutanak tutar ve ambulans gelir. Duruşma 2–4 oyun günü sonra yapılır. Bir oyun günü 90 saniye sürer. Mahkeme beraat veya 5 dakika hapis kararı verebilir. Bu olaylar kurgusaldır.',
+      'Yaya kazalarında polis tutanak tutar ve ambulans gelir. Duruşma 2–4 oyun günü sonra yapılır. Bir oyun günü 6 dakika sürer. Mahkeme beraat veya 5 dakika hapis kararı verebilir. Bu olaylar kurgusaldır.',
+    ],
+    [
+      'star',
+      'Gün 06.00’da başlar ve 6 dakika sürer. Akşam sokak lambaları ve motor farı otomatik yanar. Uzun farı sürüş kontrollerinden veya L tuşuyla açabilirsin. Paket başına bahşişle birlikte 900 ₺ kazanırsın. Her gün üçüncü pakette 300 ₺ prim alırsın. Sonrasında teslimatlara devam edebilirsin.',
     ],
     ['box', 'Restorana gir, paketi tezgahtan al. Dışarı çıkıp motorun çantasına yerleştir.'],
     [
@@ -383,12 +397,28 @@ function help() {
       go('close', 'ANLADIM', 'check'),
   )
 }
+function progressText() {
+  const { packages: n, earnings } = s.shift
+  const extra =
+    n >= packageGoal
+      ? 'Günlük prim alındı'
+      : cash(bonus) + ' prim için ' + (packageGoal - n) + ' paket kaldı'
+  return 'Bugün ' + n + ' paket · ' + cash(earnings) + ' / ' + cash(goal) + '<br>' + extra
+}
+function updateClock() {
+  const time = clock(s)
+  if ($('clock').textContent === time) return
+  $('clock').textContent = time
+  $('stats').classList.toggle('night', hour(s) >= 18 || hour(s) < 6)
+}
 function pause() {
   openPanel(
     'pause',
     'MOLA',
     `<h3>${company().name} · ${bikes[s.bike].name}</h3>
-    <p>${s.count} teslimat · ${cash(s.money)} · ${gameDay(s)}. gün</p>
+    <p>${s.count} teslimat · ${cash(s.money)} · ${gameDay(s)}. gün · ${clock(s)}</p>
+    ${free ? '' : `<div class="tip">${icon('star')}<p>${progressText()}<br>Yeni gün 06.00’da başlar.</p></div>`}
+    ${!free && s.previousShift ? `<p>Dün · ${s.previousShift.packages} paket · ${cash(s.previousShift.earnings)}</p>` : ''}
     ${s.docket?.length ? s.docket.map((c) => '<p>Dosya #' + c.id + ' · Duruşmaya ' + Math.ceil((c.due - s.dutyTime) / 1000) + ' sn</p>').join('') : ''}
     ${go('close', 'DEVAM ET')}${chip('controls', 'Sürüş kontrolleri', 'bike')}${chip('help', 'Nasıl oynanır?', 'help')}
     ${chip('toggle', sound ? 'Sesi kapat' : 'Sesi aç', sound ? 'volume' : 'mute')}
@@ -412,7 +442,11 @@ function exitPanel() {
   closePanel()
 }
 function menu() {
-  if (s.rehearsal || (s.stop != null && new URLSearchParams(location.search).get('cadde') === '7'))
+  if (
+    new URLSearchParams(location.search).has('gece') ||
+    s.rehearsal ||
+    (s.stop != null && new URLSearchParams(location.search).get('cadde') === '7')
+  )
     history.replaceState(null, '', location.pathname)
   persist()
   release()
@@ -585,6 +619,7 @@ function refresh() {
     canRide,
     s.money,
     s.count,
+    gameDay(s),
     near,
     auto,
     rideBack,
@@ -592,8 +627,10 @@ function refresh() {
   ].join('|')
   if (info !== lastLabel) {
     lastLabel = info
-    $('stats').innerHTML = `<span>SV. ${level()}</span><b>${cash(s.money)}</b>`
-    $('objective').innerHTML = `<b>${rideBack ? 'Motora dön' : title}</b><small>${detail}</small>`
+    $('balance').textContent = cash(s.money)
+    updateClock()
+    $('objective').innerHTML =
+      `<b>${rideBack ? 'Motora dön' : title}</b><small>${detail}</small>${free ? '' : `<div class="daily">${gameDay(s)}. gün · ${s.shift.packages < packageGoal ? s.shift.packages + '/' + packageGoal : s.shift.packages} paket · ${cash(s.shift.earnings)}<i style="width:${Math.min(100, (s.shift.earnings / goal) * 100)}%"></i></div>`}`
     $('action').innerHTML = icon(near ? 'next' : auto ? 'stop' : 'route') + ' ' + button
     $('action').classList.toggle('active', auto)
     $('ride').hidden = !canRide || (near && ['restaurant', 'deliver'].includes(s.stage))
@@ -669,9 +706,7 @@ function animate(kind, finish) {
 }
 function delivered() {
   s.held = false
-  const amount = pay()
-  s.money += amount
-  s.count++
+  const { amount, premium } = reward(s, pay())
   change('return')
   tone(880, 0.12)
   tone(1150, 0.22, 0.14)
@@ -682,6 +717,7 @@ function delivered() {
     <h3>${customer()} · “Teşekkürler, kolay gelsin!”</h3>
     <div class="row">${icon('star')}<span>${s.count}. teslimat <strong>+${cash(amount)}</strong></span>
     Seviye ${level()}</div>
+    <p>${premium ? '<strong>+' + cash(premium) + ' günlük prim dahil</strong><br>' : ''}${progressText()}</p>
     <div class="tip">${icon('shop')}<p>${s.count % 3 === 0 ? 'Seviye atladın! ' : ''}Bakiyen ${cash(s.money)}. Garajdan ekipman ve motor alabilirsin.</p></div>
     ${go('close', 'ASANSÖRE DÖN')}`,
   )
@@ -864,6 +900,11 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM' && s.scene === 'city') atlas()
   if (e.code === 'KeyF') toggleBike()
   if (e.code === 'KeyC') switchCamera()
+  if (e.code === 'KeyL' && s.riding) {
+    config.highBeam = !config.highBeam
+    save(optionsKey, config)
+    notify(config.highBeam ? 'Gece farı · Uzun' : 'Gece farı · Kısa')
+  }
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', release)
@@ -871,6 +912,7 @@ window.addEventListener('pagehide', () => {
   if (playing) persist()
 })
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) lastTime = 0
   if (document.hidden && playing) {
     release()
     persist()
@@ -964,14 +1006,25 @@ $('caseNext').onclick = () => {
   if (!playing || panel || !s.incident || $('caseNext').hidden) return
   if (advanceCase(s, Date.now())) syncCase()
 }
-function updateCases(dt) {
+function updateShift(dt) {
   const now = Date.now()
-  if (tickCases(s, dt, now)) syncCase()
+  // Finish the current handover or lift animation before a scheduled hearing.
+  if (tickCases(s, dt, now, !anim)) syncCase()
+  updateClock()
+  if (rollover(s)) {
+    if (!free)
+      notify(
+        'Yeni gün · Dün ' + s.previousShift.packages + ' paket, ' + cash(s.previousShift.earnings),
+        3600,
+      )
+    if (!s.incident) refresh()
+    persist()
+  }
   if (s.incident?.phase === 'cell') {
     const text = remaining(s.incident, now)
     if ($('countdown').textContent !== text) $('countdown').textContent = text
   }
-  if ((s.docket?.length || durations[s.incident?.phase]) && elapsed - lastSave > 1800) {
+  if (!free && elapsed - lastSave > (durations[s.incident?.phase] ? 1800 : 5000)) {
     persist()
     lastSave = elapsed
   }
@@ -1124,16 +1177,16 @@ let lastTime = 0,
   previousFrame = ''
 function loop(time) {
   requestAnimationFrame(loop)
-  const realDt = Math.min(1000, Math.max(0, time - lastTime))
+  const realDt = lastTime ? Math.min(1000, Math.max(0, time - lastTime)) : 0
   const dt = Math.min(85, realDt)
   lastTime = time
-  if (!playing) return
+  if (!playing || document.hidden) return
   const frameKey = panel + '|' + innerWidth + '|' + innerHeight
   if (panel && previousFrame === frameKey) return
   previousFrame = frameKey
   if (!panel) {
     elapsed += dt
-    if (!anim && !document.hidden) updateCases(realDt)
+    updateShift(realDt)
     if (anim) {
       anim.progress += dt / anim.duration
       if (anim.progress >= 1) {
@@ -1168,3 +1221,4 @@ document.fonts.ready.then(() => requestAnimationFrame(loop))
 
 if (new URLSearchParams(location.search).get('cadde') === '7') start(true)
 else if (new URLSearchParams(location.search).get('senaryo') === 'kaza') start(false, true)
+else if (new URLSearchParams(location.search).get('gece') === '1') start(false, false, true)

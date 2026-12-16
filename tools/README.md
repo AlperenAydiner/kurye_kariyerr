@@ -55,4 +55,14 @@ Trafik ışıklarının konumları ve yaya geçitleri harita verisinden gelir. I
 
 `node tools/incidents.mjs` yaya temasını, farklı yaralanmaları, birden fazla duruşmanın sırasını, beraati ve kayıt sonrası tahliyeyi sınar. Manuel sürüşte yaklaşık 4 km/sa üzerindeki yaya temasları olay başlatır. Otomatik sürüş yayaya yol verir. Hüküm ve yaralanma olasılıkları oyun kurgusudur.
 
-`?senaryo=kaza` bağlantısı kariyere yazmadan ağır bir vakayı canlandırır. Denemede hastane aşamasından mahkemeye geçilebilir. Kariyerde bir oyun günü 90 saniyelik aktif oyun süresidir. Beş dakikalık ceza ise cihaz saatine göre işler. Kayıt, teslimatla birlikte dosyaları ve tahliye zamanını saklar.
+`?senaryo=kaza` bağlantısı kariyere yazmadan ağır bir vakayı canlandırır. Denemede hastane aşamasından mahkemeye geçilebilir. Kariyerde bir oyun günü 6 dakikalık aktif oyun süresidir. Beş dakikalık ceza ise cihaz saatine göre işler. Kayıt, teslimatla birlikte dosyaları ve tahliye zamanını saklar.
+
+## Oyun saati ve günlük kazanç
+
+Oyun günü 06.00’da başlar ve 6 dakikalık aktif oyun süresi boyunca ilerler. Mola, menüler, olay sahneleri ve arka planda geçen süre sayılmaz. Eski kayıtlardaki gün ve duruşma tarihleri yeni süreye dönüştürülür. Önceki sürümün günlük kazanç dökümü olmadığı için günlük sayaç sıfırdan başlar. Cüzdan ve toplam teslimat sayısı korunur.
+
+Tüm şirketlerde paket ücreti bahşişle 900 ₺ eder. Üçüncü pakette 300 ₺ günlük prim ödenir. Ekipmansız üç paket 3.000 ₺, dört paket 3.900 ₺ kazandırır. Ekipman ve ek paketler daha fazla kazanç sağlayabilir. Bir teslimat için tamamlandığı gün esas alınır.
+
+`?gece=1` bağlantısı kariyere dokunmadan 22.00'de serbest sürüş başlatır. Test ayarlarında Şehir sekmesinden serbest sürüş ve tur için başlangıç saati seçilebilir. Kısa far otomatik yanar. Sürüş kontrollerinden uzun far seçilebilir.
+
+`node tools/shift.mjs` saat geçişlerini, eski kayıtları, paket primini, kasayı ve yakın siparişlerin rota uzunluğunu denetler.

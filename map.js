@@ -1,4 +1,4 @@
-import { sunlight } from './shift.js?v=9'
+import { sunlight } from './shift.js?v=10'
 import { islands, fences } from './surfaces.js?v=9'
 import land from './relief.js?v=4'
 import { config } from './settings.js?v=9'

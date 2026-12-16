@@ -9,11 +9,11 @@ import {
   target as packageGoal,
   bonus,
   goal,
-} from './shift.js?v=9'
+} from './shift.js?v=10'
 import { dispatch } from './dispatch.js?v=9'
 import { roadAt, instruction, permitted } from './rules.js?v=9'
 import { passable, passAround } from './motion.js?v=9'
-import { crash, advanceCase, caseText, remaining, tickCases, durations } from './incidents.js?v=9'
+import { crash, advanceCase, caseText, remaining, tickCases, durations } from './incidents.js?v=10'
 import { nearby, struckWalker } from './contacts.js?v=9'
 import { tour } from './boulevard.js?v=9'
 import { config, optionsKey, weather, climates, bikes, starts, orderDelay } from './settings.js?v=9'
@@ -51,8 +51,8 @@ import {
   nearest,
   route,
 } from './world.js?v=9'
-import { draw, cameras, turn, cameraBearing } from './art.js?v=9'
-import { map, atlasControls } from './map.js?v=9'
+import { draw, cameras, turn, cameraBearing } from './art.js?v=10'
+import { map, atlasControls } from './map.js?v=10'
 
 const companies = [
   { name: 'Yemeksepeti', color: '#ec1854', tip: 20, tag: 'YS' },
@@ -375,11 +375,11 @@ function help() {
     ],
     [
       'walk',
-      'Yaya kazalarında polis tutanak tutar ve ambulans gelir. Duruşma 2–4 oyun günü sonra yapılır. Bir oyun günü 6 dakika sürer. Mahkeme beraat veya 5 dakika hapis kararı verebilir. Bu olaylar kurgusaldır.',
+      'Yaya kazalarında polis tutanak tutar ve ambulans gelir. Duruşma 2–4 oyun günü sonra yapılır. Bir oyun günü 12 dakika sürer. Mahkeme beraat veya 5 dakika hapis kararı verebilir. Bu olaylar kurgusaldır.',
     ],
     [
       'star',
-      'Gün 06.00’da başlar ve 6 dakika sürer. Akşam sokak lambaları ve motor farı otomatik yanar. Uzun farı sürüş kontrollerinden veya L tuşuyla açabilirsin. Paket başına bahşişle birlikte 900 ₺ kazanırsın. Her gün üçüncü pakette 300 ₺ prim alırsın. Sonrasında teslimatlara devam edebilirsin.',
+      'Gün 06.00’da başlar ve 12 dakika sürer. Akşam sokak lambaları ve motor farı otomatik yanar. Uzun farı sürüş kontrollerinden veya L tuşuyla açabilirsin. Paket başına bahşişle birlikte 900 ₺ kazanırsın. Her gün üçüncü pakette 300 ₺ prim alırsın. Sonrasında teslimatlara devam edebilirsin.',
     ],
     ['box', 'Restorana gir, paketi tezgahtan al. Dışarı çıkıp motorun çantasına yerleştir.'],
     [

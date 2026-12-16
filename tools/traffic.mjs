@@ -1,7 +1,7 @@
-import { scenery, valid, shops, spawn, route, ahead, distance } from '../public/world.js?v=9'
+import { scenery, valid, shops, spawn, route, ahead, distance } from '../public/world.js?v=11'
 import { raised, kerb, fences, blockedGap, islands } from '../public/surfaces.js?v=9'
 import { nearby, body, hits, parked, parkedAt } from '../public/contacts.js?v=9'
-import { passable, passAround } from '../public/motion.js?v=9'
+import { passable, passAround } from '../public/motion.js?v=11'
 import { roadAt, phase, signs, instruction, permitted, approachRule } from '../public/rules.js?v=9'
 import assert from 'node:assert/strict'
 assert(parked.length > 100)

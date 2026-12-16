@@ -1,7 +1,7 @@
 import * as T from './three/three.module.min.js'
 import { texture, Batch } from './geometry.js?v=9'
 import { height } from './terrain.js?v=9'
-import { frame } from './streets.js?v=9'
+import { frame } from './streets.js?v=11'
 import { signs, phase } from './rules.js?v=9'
 
 function symbols() {

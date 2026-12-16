@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import {
   advanceCase,
   crash,
+  caseText,
   day,
   durations,
   remaining,
   sentence,
   tickCases,
-} from '../public/incidents.js?v=10'
+} from '../public/incidents.js?v=11'
 import { nearby, body, struckWalker } from '../public/contacts.js?v=9'
 
 const player = { velocity: 14, stage: 'deliver', order: { home: 22 }, cargo: true }
@@ -59,3 +60,25 @@ assert(saved.cargo && saved.order.home === 22 && saved.stage === 'deliver')
 scene(saved, [0.1, 0, 0.1])
 assert.equal(saved.docket[0].limb, 'arm')
 console.log('Incident checks passed')
+for (const [speed, injury] of [
+  [4, 'Hafif'],
+  [19, 'Hafif'],
+  [20, 'Orta'],
+  [39, 'Orta'],
+  [40, 'Ağır'],
+  [69, 'Ağır'],
+  [70, 'Kritik'],
+  [165, 'Kritik'],
+]) {
+  for (const roll of [0, 0.99]) {
+    const s = { velocity: speed / 3.6 }
+    crash(s, walker, null, () => roll)
+    assert.equal(s.incident.injury, injury)
+    if (speed < 40) assert.equal(s.incident.limb, null)
+    s.incident.phase = 'report'
+    const text = caseText(s)[1]
+    assert(text.includes(injury + ' yaralanma'))
+    assert(text.includes(speed + ' km/sa'))
+  }
+}
+console.log('Injury tiers and report checks passed')

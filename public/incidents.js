@@ -5,10 +5,15 @@ export const sentence = 300000
 export const durations = { impact: 1400, police: 4700, rescue: 7900 }
 export const streetPhase = (phase) =>
   ['impact', 'police', 'report', 'rescue', 'dispatch'].includes(phase)
+export function injuryLevel(speed) {
+  return speed < 20 ? 'Hafif' : speed < 40 ? 'Orta' : speed < 70 ? 'Ağır' : 'Kritik'
+}
 export function crash(s, victim, road, random = Math.random) {
   const speed = Math.round(Math.abs(s.velocity) * 3.6)
-  const severe = random() < Math.min(0.65, speed / 115)
-  const guilty = severe || random() < Math.min(0.55, 0.13 + speed / 180)
+  const injury = injuryLevel(speed)
+  const severe = speed >= 40
+  const complication = random() < (severe ? Math.min(0.65, speed / 115) : 0)
+  const guilty = complication || random() < Math.min(0.55, 0.13 + speed / 180)
   const delay = 2 + Math.floor(random() * 3)
   s.serial = (s.serial || 0) + 1
   s.incident = {
@@ -16,9 +21,10 @@ export function crash(s, victim, road, random = Math.random) {
     phase: 'impact',
     ms: 0,
     speed,
+    injury,
     severe,
     guilty,
-    limb: severe ? (random() < 0.5 ? 'arm' : 'leg') : null,
+    limb: complication ? (random() < 0.5 ? 'arm' : 'leg') : null,
     due: (s.dutyTime || 0) + delay * day,
     delay,
     victim,
@@ -93,14 +99,15 @@ export function remaining(c, now) {
 }
 export function caseText(s) {
   const c = s.incident
-  const injury = !c.severe
-    ? 'Yaralının bilinci açık.'
-    : c.limb === 'arm'
-      ? 'Ağır yaralanma · Kol kaybı.'
-      : 'Ağır yaralanma · Bacak kaybı.'
+  const level = c.injury ?? (c.severe ? 'Ağır' : 'Hafif')
+  const injury =
+    level + ' yaralanma.' + (c.limb ? (c.limb === 'arm' ? ' Kol kaybı.' : ' Bacak kaybı.') : '')
   switch (c.phase) {
     case 'impact':
-      return ['Yaya kazası', 'Motor durdu. Çevredekiler 112’yi arıyor.']
+      return [
+        'Yaya kazası',
+        c.speed + ' km/sa · ' + level + ' yaralanma. Çevredekiler 112’yi arıyor.',
+      ]
     case 'police':
       return ['Trafik polisi yolda', 'Ekipler olay yerini güvene alıyor.']
     case 'report':

@@ -10,10 +10,20 @@ import {
   bonus,
   goal,
 } from './shift.js?v=10'
-import { dispatch } from './dispatch.js?v=9'
+import {
+  residence,
+  bed,
+  closed,
+  offDuty,
+  closingPlan,
+  sleepUntilMorning,
+  routeLength,
+  distanceText,
+} from './duty.js?v=11'
+import { dispatch } from './dispatch.js?v=11'
 import { roadAt, instruction, permitted } from './rules.js?v=9'
-import { passable, passAround } from './motion.js?v=9'
-import { crash, advanceCase, caseText, remaining, tickCases, durations } from './incidents.js?v=10'
+import { passable, passAround } from './motion.js?v=11'
+import { crash, advanceCase, caseText, remaining, tickCases, durations } from './incidents.js?v=11'
 import { nearby, struckWalker } from './contacts.js?v=9'
 import { tour } from './boulevard.js?v=9'
 import { config, optionsKey, weather, climates, bikes, starts, orderDelay } from './settings.js?v=9'
@@ -50,9 +60,9 @@ import {
   valid,
   nearest,
   route,
-} from './world.js?v=9'
-import { draw, cameras, turn, cameraBearing } from './art.js?v=10'
-import { map, atlasControls } from './map.js?v=10'
+} from './world.js?v=11'
+import { draw, cameras, turn, cameraBearing } from './art.js?v=11'
+import { map, atlasControls } from './map.js?v=11'
 
 const companies = [
   { name: 'Yemeksepeti', color: '#ec1854', tip: 20, tag: 'YS' },
@@ -141,7 +151,41 @@ function setWeather() {
   s.weather = weather(s.weather)
   nextWeather = elapsed + (70 + Math.random() * 80) * 1000
 }
+function endDuty(stage) {
+  closePanel()
+  const outside = s.stage === 'pickup' ? places[s.order.shop] : s.scene === 'flat' ? residence : s
+  s.readyAt = 0
+  s.order = null
+  s.afterOrder = null
+  change(stage, 'city', outside)
+}
+function stopWork(stage) {
+  // Before pickup the player can give the job back. Once loaded, finish it first.
+  if (s.held || s.cargo || s.stage === 'return' || s.stage === 'down') {
+    s.afterOrder = stage
+    closePanel()
+    refresh()
+    persist()
+    notify(
+      stage === 'homebound' ? 'Çıkışta ev rotan açılacak' : 'Son paket · Ardından serbest sürüş',
+    )
+  } else endDuty(stage)
+}
+function checkClosing() {
+  if (free || s.incident) return
+  const plan = closingPlan(s)
+  if (plan === 'now') {
+    endDuty('homebound')
+    notify('Mesai bitti · Ev rotan hazır', 3500)
+  } else if (plan === 'after') {
+    s.afterOrder = 'homebound'
+    notify('Son paket · Çıkışta ev rotan açılacak', 3500)
+    persist()
+    refresh()
+  }
+}
 function nextOrder() {
+  if (s.afterOrder || closed(s)) return endDuty(s.afterOrder || 'homebound')
   s.order = null
   const wait = orderDelay(s.weather)
   if (!wait) return newOrder()
@@ -151,6 +195,7 @@ function nextOrder() {
 }
 
 function newOrder() {
+  if (closed(s)) return endDuty('homebound')
   s.readyAt = 0
   const [shop, home] = dispatch(s)
   s.recentHomes = [...(s.recentHomes || []), home.id].slice(-8)
@@ -175,17 +220,24 @@ function pay() {
 function offer() {
   const shop = places[s.order.shop],
     home = places[s.order.home]
+  const leg = (from, to) => distanceText(routeLength(from, route(from, to, 'city', true)))
+  const pickupDistance = leg(s.riding ? s : s.park, shop.curb)
+  const deliveryDistance = leg(shop.curb, home.curb)
   openPanel(
     'offer',
     'YENİ SİPARİŞ',
     `
+    <div class="offerLayout"><div>
     <div class="row"><div class="tag" style="background:${company().color}">${company().tag}</div>
       <span>${company().name}<strong>${shop.food}</strong></span><h3>${cash(pay())}</h3></div>
     <div class="tip">${icon('box')}<span><h3>${shop.name}</h3>${shop.address}</span></div>
     <div class="tip">${icon('pin')}<span><h3>${home.name}</h3>${home.address} · Kat ${s.order.floor}</span></div>
+    <div class="trip"><span>Restorana <b>${pickupDistance}</b></span><span>Teslimat <b>${deliveryDistance}</b></span></div>
+    </div><div>
     <p>${progressText()}</p>
     ${go('accept', 'SİPARİŞİ KABUL ET', 'check')}
-    ${chip('skip', 'Sonraki sipariş', 'next')}`,
+    ${dutyControls()}
+    ${chip('skip', 'Sonraki sipariş', 'next')}</div></div>`,
   )
   tone(800, 0.14)
   tone(1100, 0.25, 0.15)
@@ -266,10 +318,13 @@ function start(guided = config.mode === 'tour', rehearsal = false, nightRide = f
   if (s.incident) syncCase()
   else if (guided) visit(0)
   else if (fresh && !free) nextOrder()
-  else if (s.stage === 'wait' && (!config.delay || Date.now() >= s.readyAt)) newOrder()
   else {
-    refresh()
-    if (s.stage === 'offer') offer()
+    checkClosing()
+    if (s.stage === 'wait' && (!config.delay || Date.now() >= s.readyAt)) newOrder()
+    else {
+      refresh()
+      if (s.stage === 'offer') offer()
+    }
   }
   if (!s.incident) showCase()
   updateClock()
@@ -367,7 +422,11 @@ function help() {
     ],
     [
       'route',
-      'Mavi yolu takip et veya “Rotayı izle”ye dokun. Hedefe varınca sağdaki düğmeyle işlem yap. Klavyede E tuşunu kullanabilirsin.',
+      'Kalan mesafe mavi rotaya göre güncellenir. Yolu takip et veya “Rotayı izle”ye dokun. Hedefe varınca sağdaki düğmeyle işlem yap. Klavyede E tuşunu kullanabilirsin.',
+    ],
+    [
+      'home',
+      'Kariyerde Mola menüsünden mesaiyi kapatıp gezebilir veya evine dönebilirsin. 02.00–06.00 arasında yeni sipariş gelmez. Evde yatağa gidip sabaha kadar uyuyabilirsin. Yeni sipariş almak için mesaiyi tekrar aç.',
     ],
     [
       'location',
@@ -375,7 +434,7 @@ function help() {
     ],
     [
       'walk',
-      'Yaya kazalarında polis tutanak tutar ve ambulans gelir. Duruşma 2–4 oyun günü sonra yapılır. Bir oyun günü 12 dakika sürer. Mahkeme beraat veya 5 dakika hapis kararı verebilir. Bu olaylar kurgusaldır.',
+      'Çarpma hızına göre yaralanma hafif, orta, ağır veya kritik olur. Yaya kazalarında polis tutanak tutar ve ambulans gelir. Duruşma 2–4 oyun günü sonra yapılır. Bir oyun günü 12 dakika sürer. Mahkeme beraat veya 5 dakika hapis kararı verebilir. Bu olaylar kurgusaldır.',
     ],
     [
       'star',
@@ -412,6 +471,32 @@ function updateClock() {
   $('clock').textContent = time
   $('stats').classList.toggle('night', hour(s) >= 18 || hour(s) < 6)
 }
+function dutyControls() {
+  if (free) return ''
+  if (s.scene === 'flat') return chip('leaveFlat', 'Evden çık', 'door')
+  const buttons = []
+  let note = ''
+  if (offDuty(s)) {
+    if (!closed(s)) buttons.push(chip('resumeWork', 'Mesaiyi aç', 'play'))
+    else note = 'Siparişler 06.00’da açılır.'
+  } else if (s.afterOrder) {
+    note =
+      s.afterOrder === 'homebound'
+        ? 'Çıkışta ev rotan açılacak.'
+        : 'Çıkışta serbest sürüşe geçeceksin.'
+    if (!closed(s)) buttons.push(chip('keepWorking', 'Mesaide kal', 'play'))
+  } else if (s.held || s.cargo)
+    note = 'Mesaiyi kapatırsan bu paketi teslim ettikten sonra yeni sipariş gelmez.'
+  if (['pickup', 'restaurant'].includes(s.stage))
+    note += ' Paketi almadan ayrılırsan sipariş başka kuryeye geçer.'
+  if (s.stage !== 'offline' && s.afterOrder !== 'offline')
+    buttons.push(
+      chip('offline', offDuty(s) || s.afterOrder ? 'Serbest gez' : 'Mesaiyi kapat', 'pause'),
+    )
+  if (s.stage !== 'homebound' && s.afterOrder !== 'homebound')
+    buttons.push(chip('toFlat', 'Eve dön', 'home'))
+  return (note ? '<p>' + note + '</p>' : '') + '<div class="duty">' + buttons.join('') + '</div>'
+}
 function pause() {
   openPanel(
     'pause',
@@ -421,6 +506,7 @@ function pause() {
     ${free ? '' : `<div class="tip">${icon('star')}<p>${progressText()}<br>Yeni gün 06.00’da başlar.</p></div>`}
     ${!free && s.previousShift ? `<p>Dün · ${s.previousShift.packages} paket · ${cash(s.previousShift.earnings)}</p>` : ''}
     ${s.docket?.length ? s.docket.map((c) => '<p>Dosya #' + c.id + ' · Duruşmaya ' + Math.ceil((c.due - s.dutyTime) / 1000) + ' sn</p>').join('') : ''}
+    ${dutyControls()}
     ${go('close', 'DEVAM ET')}${chip('controls', 'Sürüş kontrolleri', 'bike')}${chip('help', 'Nasıl oynanır?', 'help')}
     ${chip('toggle', sound ? 'Sesi kapat' : 'Sesi aç', sound ? 'volume' : 'mute')}
     ${s.stage === 'offer' ? chip('company', 'Şirket değiştir', 'bike') : ''}
@@ -474,6 +560,25 @@ const actions = {
   shop: garage,
   home: menu,
   skip: nextOrder,
+  offline: () => stopWork('offline'),
+  toFlat: () => stopWork('homebound'),
+  leaveFlat: () => endDuty('offline'),
+  keepWorking: () => {
+    s.afterOrder = null
+    closePanel()
+    refresh()
+    persist()
+  },
+  resumeWork: () => {
+    closePanel()
+    nextOrder()
+  },
+  sleep: () => {
+    closePanel()
+    sleepUntilMorning(s)
+    change('awake')
+    notify('Günaydın · ' + gameDay(s) + '. gün · 06.00', 3000)
+  },
   toggle: () => {
     document.querySelector('.utilities [data-action=sound]').click()
     pause()
@@ -533,6 +638,25 @@ function job() {
     ]
   if (s.stage === 'free')
     return [null, bikes[s.bike].name, weatherLabel() + ' · Serbest sürüş', 'Test menüsü']
+  if (s.stage === 'offline')
+    return [
+      null,
+      'Serbest gez',
+      closed(s) ? 'Mesai 06.00’da açılır' : 'Mesai kapalı',
+      closed(s) ? 'Eve dön' : 'Mesaiyi aç',
+    ]
+  if (s.stage === 'homebound') {
+    if (!s.riding && distance(s.park, residence.curb) > 5 && distance(s, residence) > 15)
+      return [s.park, 'Motora dön', 'Eve dönüş', 'Motora bin']
+    return [
+      s.riding ? residence.curb : residence,
+      'Eve dönüş',
+      '7. Cadde · No. ' + residence.number,
+      s.riding ? 'Motordan in' : 'Eve gir',
+    ]
+  }
+  if (s.stage === 'rest') return [bed, 'Evim', 'Yatağa git · 06.00’ya kadar uyu', 'Dinlen']
+  if (s.stage === 'awake') return [exit, 'Evim', 'Mesai kapalı', 'Evden çık']
   if (s.stage === 'wait')
     return [
       null,
@@ -588,7 +712,12 @@ function job() {
     case 'return':
       return [exit, 'Asansöre dön', 'Zemin kata in', 'Zemine in']
     case 'down':
-      return [exit, 'Sokağa dön', 'Yeni sipariş bekliyor', 'Dışarı çık']
+      return [
+        exit,
+        'Sokağa dön',
+        s.afterOrder ? 'Mesai bitti' : 'Yeni sipariş bekliyor',
+        'Dışarı çık',
+      ]
   }
 }
 
@@ -596,6 +725,12 @@ let target = null,
   near = false,
   lastLabel = '',
   rideBack = false
+function updateDistance() {
+  const el = $('distanceLeft')
+  if (!el) return
+  const text = near ? 'Vardın' : distanceText(routeLength(s, points)) + ' kaldı'
+  if (el.textContent !== text) el.textContent = text
+}
 function refresh() {
   const [dest, title, detail, label] = job()
   target = rideBack ? s.park : dest
@@ -617,6 +752,7 @@ function refresh() {
     detail,
     button,
     ridingLabel,
+    s.afterOrder,
     canRide,
     s.money,
     s.count,
@@ -630,16 +766,24 @@ function refresh() {
     lastLabel = info
     $('balance').textContent = cash(s.money)
     updateClock()
-    $('objective').innerHTML =
-      `<b>${rideBack ? 'Motora dön' : title}</b><small>${detail}</small>${free ? '' : `<div class="daily">${gameDay(s)}. gün · ${s.shift.packages < packageGoal ? s.shift.packages + '/' + packageGoal : s.shift.packages} paket · ${cash(s.shift.earnings)}<i style="width:${Math.min(100, (s.shift.earnings / goal) * 100)}%"></i></div>`}`
+    const after = s.afterOrder === 'homebound' ? 'Çıkışta eve dönüş' : 'Çıkışta serbest sürüş'
+    const { packages, earnings } = s.shift
+    const progress = Math.min(100, (earnings / goal) * 100)
+    const daily = `<div class="daily">${gameDay(s)}. gün · ${packages < packageGoal ? packages + '/' + packageGoal : packages} paket · ${cash(earnings)}<i style="width:${progress}%"></i></div>`
+    $('objective').innerHTML = `<b>${rideBack ? 'Motora dön' : title}</b><small>${detail}</small>
+      ${target ? '<span id="distanceLeft"></span>' : ''}
+      ${s.afterOrder ? '<small>' + after + '</small>' : ''}
+      ${free ? '' : daily}`
     $('action').innerHTML = icon(near ? 'next' : auto ? 'stop' : 'route') + ' ' + button
     $('action').classList.toggle('active', auto)
-    $('ride').hidden = !canRide || (near && ['restaurant', 'deliver'].includes(s.stage))
+    $('ride').hidden =
+      !canRide || (near && ['restaurant', 'deliver', 'homebound'].includes(s.stage))
     $('ride').innerHTML = icon(s.riding ? 'walk' : 'bike') + ' ' + ridingLabel
     inputLayout()
     $('camera').hidden = !s.riding
     $('mapButton').hidden = s.scene !== 'city'
   }
+  updateDistance()
   if (s.scene === 'city') map($('radar'), s, points)
 }
 
@@ -728,6 +872,7 @@ function interact() {
   if (s.stop != null && !rideBack && s.stop + 1 < tour.length) return visit(s.stop + 1)
   if (s.stage === 'free' && !rideBack) return menu()
   if (s.stage === 'wait' && !rideBack) return atlas()
+  if (s.stage === 'offline' && !rideBack) return closed(s) ? endDuty('homebound') : nextOrder()
   if (!near) {
     auto = !auto
     if (!auto) s.velocity = 0
@@ -736,6 +881,26 @@ function interact() {
   }
   if (rideBack || (s.riding && s.stage !== 'offer')) return toggleBike()
   switch (s.stage) {
+    case 'homebound':
+      if (target === s.park) return toggleBike()
+      s.pan = 0
+      change('rest', 'flat', exit)
+      break
+    case 'rest':
+      openPanel(
+        'rest',
+        'EVİM',
+        `
+        <h3>${clock(s)} · ${gameDay(s)}. gün</h3>
+        <p>Bugün ${s.shift.packages} paket teslim ettin ve ${cash(s.shift.earnings)} kazandın.</p>
+        <p>${gameDay(s) + 1}. gün saat 06.00’da uyanacaksın. Mesaiyi sen açana kadar sipariş gelmez.</p>
+        ${go('sleep', '06.00’YA KADAR UYU', 'check')}
+        ${chip('leaveFlat', 'Evden çık', 'door')}`,
+      )
+      break
+    case 'awake':
+      endDuty('offline')
+      break
     case 'offer':
       offer()
       break
@@ -1011,6 +1176,7 @@ function updateShift(dt) {
   const now = Date.now()
   // Finish the current handover or lift animation before a scheduled hearing.
   if (tickCases(s, dt, now, !anim)) syncCase()
+  checkClosing()
   updateClock()
   if (rollover(s)) {
     if (!free)
@@ -1166,7 +1332,10 @@ function move(dt) {
   s.lean += (-steer * 0.25 * clamp(s.velocity / 6, 0, 1) - s.lean) * Math.min(1, dt * 7)
   if (elapsed - lastRefresh > 160) {
     if (!auto && (moving || manual)) refresh()
-    else if (s.scene === 'city') map($('radar'), s, points)
+    else {
+      updateDistance()
+      if (s.scene === 'city') map($('radar'), s, points)
+    }
     lastRefresh = elapsed
   }
   if (moving && elapsed - lastSave > 1100) {

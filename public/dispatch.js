@@ -1,4 +1,4 @@
-import { homes, shops, distance, roadDistance, spawn } from './world.js?v=9'
+import { homes, shops, distance, roadDistance, spawn } from './world.js?v=11'
 
 // Rank a short list using the actual one-way network. Avoid sending the rider
 // back across the map for each pickup. Cycle through different delivery streets.

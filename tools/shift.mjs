@@ -1,3 +1,11 @@
+import {
+  closingPlan,
+  sleepUntilMorning,
+  distanceText,
+  routeLength,
+  bed,
+  residence,
+} from '../public/duty.js?v=11'
 import assert from 'node:assert/strict'
 import {
   day,
@@ -10,9 +18,9 @@ import {
   goal,
   fee,
 } from '../public/shift.js?v=10'
-import { tickCases } from '../public/incidents.js?v=10'
-import { dispatch } from '../public/dispatch.js?v=9'
-import { spawn, roadDistance, distance, route, valid } from '../public/world.js?v=9'
+import { tickCases } from '../public/incidents.js?v=11'
+import { dispatch } from '../public/dispatch.js?v=11'
+import { spawn, roadDistance, distance, route, valid } from '../public/world.js?v=11'
 
 const s = { count: 0, money: 0, stage: 'deliver', cargo: true }
 initShift(s)
@@ -111,3 +119,43 @@ for (let i = 0; i < 12; i++) {
 }
 assert(total / 12 < 425)
 console.log('Shift OK. Average distance per order:', Math.round(total / 12), 'm')
+
+const late = { stage: 'wait', count: 0, money: 0 }
+initShift(late, 1)
+reward(late, fee)
+tickCases(late, day / 24 - 1, 0)
+assert.equal(clock(late), '01:59')
+assert.equal(closingPlan(late), null)
+tickCases(late, 1, 0)
+assert.equal(clock(late), '02:00')
+for (const stage of ['wait', 'offer']) assert.equal(closingPlan({ ...late, stage }), 'now')
+for (const stage of ['restaurant', 'pickup', 'deliver', 'enter', 'return', 'down'])
+  assert.equal(closingPlan({ ...late, stage }), 'after')
+for (const stage of ['offline', 'homebound', 'rest', 'awake'])
+  assert.equal(closingPlan({ ...late, stage }), null)
+assert.equal(closingPlan({ ...late, stage: 'deliver', afterOrder: 'offline' }), null)
+late.docket = [{ phase: 'court', due: day - 1 }]
+sleepUntilMorning(late)
+assert.equal(clock(late), '06:00')
+assert.equal(closingPlan(late), null)
+assert.equal(late.shift.number, 2)
+assert.equal(late.money, fee)
+assert.equal(late.previousShift.earnings, fee)
+assert.equal(late.shift.earnings, 0)
+assert(tickCases(late, 1, 0))
+assert.equal(late.incident.phase, 'court')
+assert.equal(
+  routeLength({ x: 0, y: 0 }, [
+    { x: 300, y: 400 },
+    { x: 300, y: 900 },
+  ]),
+  1000,
+)
+assert.equal(distanceText(1250), '1,25 km')
+assert.equal(distanceText(230), '0,23 km')
+assert.equal(distanceText(6.5), '7 m')
+assert(valid('flat', bed.x, bed.y))
+assert(!valid('flat', 0, -2.2))
+assert(valid('city', residence.x, residence.y))
+assert(valid('city', residence.curb.x, residence.curb.y))
+console.log('Closing time, rest and remaining route checks passed')

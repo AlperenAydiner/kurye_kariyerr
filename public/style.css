@@ -1330,3 +1330,72 @@ small {
 #game.tour #stats i {
   display: none;
 }
+
+.duty {
+  display: flex;
+  gap: 8px;
+}
+#panel .duty .chip {
+  flex: 1;
+  padding: 12px 5px;
+  font-size: 15px;
+}
+#distanceLeft {
+  display: block;
+  margin-top: 4px;
+  font: 16px/1.1 Barlow;
+  color: #79e3ff;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-height: 540px) {
+  #distanceLeft {
+    font-size: 13px;
+  }
+}
+.trip {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #efe6d2;
+  font-size: 14px;
+}
+.trip b {
+  white-space: nowrap;
+  color: #126259;
+}
+.offerLayout p {
+  margin-top: 12px;
+}
+@media (min-width: 660px) and (max-height: 540px) {
+  #panel:has(.offerLayout) {
+    width: min(760px, 100%);
+    padding-bottom: 14px;
+  }
+  #panel:has(.offerLayout) header {
+    padding-block: 7px;
+    margin-bottom: 10px;
+  }
+  .offerLayout {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 20px;
+    font-size: 14px;
+    align-items: center;
+  }
+  .offerLayout h3 {
+    font-size: 20px;
+  }
+  .offerLayout p,
+  .offerLayout .row {
+    margin-top: 0;
+  }
+  .offerLayout .tip {
+    margin: 9px 0;
+  }
+  #panel .offerLayout .go {
+    margin-top: 10px;
+  }
+}

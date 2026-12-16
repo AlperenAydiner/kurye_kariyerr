@@ -1,6 +1,7 @@
+import { illuminate, darkness } from './night.js?v=9'
 import * as T from './three/three.module.min.js'
-import { texture, Batch, group } from './geometry.js?v=8'
-import { config } from './settings.js?v=8'
+import { texture, Batch, group } from './geometry.js?v=9'
+import { config } from './settings.js?v=9'
 
 const hash = (n) => Math.abs(Math.sin(n * 31.7) * 14712.7) % 1
 export const quality = [
@@ -32,7 +33,8 @@ const probe = texture(1024, 512, (g) => {
     g.fillStyle = ['#787a79', '#b09b89', '#474244', '#979488'][i % 4]
     g.fillRect(x, 258 - h, w, h)
     g.fillStyle = '#30373b'
-    for (let v = 6; v < h - 6; v += 7) for (let u = 1; u < 23; u += 6) g.fillRect(x + u, 258 - v, 4, 4)
+    for (let v = 6; v < h - 6; v += 7)
+      for (let u = 1; u < 23; u += 6) g.fillRect(x + u, 258 - v, 4, 4)
     if (i % 3 === 0) {
       g.fillStyle = '#263829'
       for (let j = 0; j < 17; j++) {
@@ -90,10 +92,14 @@ export function finish(mat, kind) {
     let mask = '0.2'
     if (kind === 'cars') {
       shader.uniforms.plates = { value: plates }
-      shader.fragmentShader = 'uniform sampler2D plates; varying vec2 plate;\n' + shader.fragmentShader
+      shader.fragmentShader =
+        'uniform sampler2D plates; varying vec2 plate;\n' + shader.fragmentShader
       shader.vertexShader =
         'varying vec2 plate;\n' +
-        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n plate=uv;')
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\n plate=uv;',
+        )
       shader.vertexShader = shader.vertexShader.replace(
         '#include <color_vertex>',
         `
@@ -126,10 +132,12 @@ export function finish(mat, kind) {
  vec3 cityLight=texture2D(streetProbe,coords,3.0).rgb;`
      : 'vec3 cityLight=texture2D(streetProbe,coords).rgb;'
  }
+ cityLight*=1.-darkness*.935;
  outgoingLight=mix(outgoingLight,cityLight,${mask}*(.32+fres));
  ${kind === 'cars' ? 'if(plate.x>1.5)outgoingLight=texture2D(plates,plate-vec2(2.,0.)).rgb*.92;' : ''}
  #include <opaque_fragment>`,
       )
+    illuminate(shader, kind)
   }
   return wet
 }
@@ -145,7 +153,9 @@ export function skyline(scene) {
       for (let j = 0; j < 6; j++) {
         const x = i * 32,
           y = j * 32
-        g.fillStyle = ['#536377', '#253b52', '#94a6aa', '#ebdcca'][Math.floor(hash(i * 17 + j) * 3.25)]
+        g.fillStyle = ['#536377', '#253b52', '#94a6aa', '#ebdcca'][
+          Math.floor(hash(i * 17 + j) * 3.25)
+        ]
         g.fillRect(x + 6, y + 7, 18, 15)
         g.fillStyle = '#dad3c9'
         g.fillRect(x + 17, y + 7, 2, 15)
@@ -205,12 +215,12 @@ export function skyline(scene) {
     const haze = { value: 0.4 },
       tint = { value: new T.Color() }
     mat.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { haze, tint })
+      Object.assign(shader.uniforms, { haze, tint, darkness })
       shader.fragmentShader =
-        'uniform float haze;uniform vec3 tint;\n' +
+        'uniform float darkness;uniform float haze;uniform vec3 tint;\n' +
         shader.fragmentShader.replace(
           '#include <opaque_fragment>',
-          'outgoingLight=mix(outgoingLight,tint,haze);\n#include <opaque_fragment>',
+          'float pane=step(.5,diffuseColor.r)*step(.26,diffuseColor.b)*step(diffuseColor.b+.07,diffuseColor.r);outgoingLight=outgoingLight*(1.-.96*darkness)+pane*darkness*vec3(.65,.4,.12);outgoingLight=mix(outgoingLight,tint,haze);\n#include <opaque_fragment>',
         )
     }
     batch.build(root, mat, false, false)

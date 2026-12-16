@@ -1,25 +1,26 @@
-import { walkers } from './walkers.js?v=8'
-import { streetPhase } from './incidents.js?v=8'
-import { wildlife } from './wildlife.js?v=8'
-import { leaves, plant } from './trees.js?v=8'
-import { trafficSigns } from './signals.js?v=8'
-import { instruction, permitted, laneOffset, crossings } from './rules.js?v=8'
-import { parked, nearby as actors, body, bikeHit, hits, parkedAt } from './contacts.js?v=8'
-import { floorHeight } from './surfaces.js?v=8'
-import { streetscape, utility } from './streetlife.js?v=8'
-import { decorations, avenueLamp } from './boulevard.js?v=8'
-import { streetWall } from './avenue.js?v=8'
-import { finish, quality } from './lighting.js?v=8'
-import { photo, streetDetails, signals } from './streets.js?v=8'
+import { litSurface, vehicleLights, darkness } from './night.js?v=9'
+import { walkers } from './walkers.js?v=9'
+import { streetPhase } from './incidents.js?v=9'
+import { wildlife } from './wildlife.js?v=9'
+import { leaves, plant } from './trees.js?v=9'
+import { trafficSigns } from './signals.js?v=9'
+import { instruction, permitted, laneOffset, crossings } from './rules.js?v=9'
+import { parked, nearby as actors, body, bikeHit, hits, parkedAt } from './contacts.js?v=9'
+import { floorHeight } from './surfaces.js?v=9'
+import { streetscape, utility } from './streetlife.js?v=9'
+import { decorations, avenueLamp } from './boulevard.js?v=9'
+import { streetWall } from './avenue.js?v=9'
+import { finish, quality } from './lighting.js?v=9'
+import { photo, streetDetails, signals } from './streets.js?v=9'
 import * as T from './three/three.module.min.js'
 import data from './ankara.js?v=3'
-import { config, cars } from './settings.js?v=8'
+import { config, cars } from './settings.js?v=9'
 import land from './relief.js?v=4'
-import { height, grade } from './terrain.js?v=8'
-import { landscape, furniture, landmark } from './district.js?v=8'
-import { scenery, infill, streetObstacle } from './world.js?v=8'
-import { Batch, group, box, sign, texture } from './geometry.js?v=8'
-import { places, obstructed, point, distance, bearing, ahead } from './world.js?v=8'
+import { height, grade } from './terrain.js?v=9'
+import { landscape, furniture, landmark } from './district.js?v=9'
+import { scenery, infill, streetObstacle } from './world.js?v=9'
+import { Batch, group, box, sign, texture } from './geometry.js?v=9'
+import { places, obstructed, point, distance, bearing, ahead } from './world.js?v=9'
 
 const plaster = [0xffd8a6, 0xfff0d9, 0xf2b89d, 0xe0e2d7, 0xfdcf83, 0xb8d4c8, 0xe8c8ba, 0xfaf3e2]
 const paint = [0xb54528, 0x868c77, 0x98402d, 0x95382b, 0x45475a]
@@ -41,7 +42,12 @@ export function car(batch, x, z, angle, color, model) {
   const c = Math.cos(angle),
     s = Math.sin(angle)
   function part(u, h, v, w, t, d, col) {
+    const start = batch.uv.length
     batch.block(...at(u, h, v), w * wx, t * hy, d * lz, col, angle)
+    // Tag lens faces in the existing UV buffer. Only moving cars switch them on.
+    const lens =
+      col === 0xfbe9b6 || col === 0xfffef4 ? -2 : col === 0x951118 || col === 0xff4632 ? -1 : 0
+    if (lens) for (let i = start; i < batch.uv.length; i += 2) batch.uv[i] = lens
   }
   const at = (u, h, v) => [x + c * u * wx + s * v * lz, h * hy, z - s * u * wx + c * v * lz]
   // Octagonal panels keep the bumpers, sail panels and hood from reading as boxes.
@@ -479,6 +485,7 @@ function traffic(parent, mat, shadows) {
     0xecece7, 0x334456, 0xd3d5d5, 0x862525, 0x52575c, 0xe3e3dd, 0xffae0b, 0x192330,
   ].map((c) => new T.Color(c))
   const obj = new T.Object3D()
+  const lightTrails = vehicleLights(parent)
   const movements = new Map()
   let previousCars = []
   return (s, time) => {
@@ -583,6 +590,7 @@ function traffic(parent, mat, shadows) {
       shadows.stamp(p.x, p.y, h)
       shown.push({ ...body(p.x, p.y, h, type), id: track })
     }
+    lightTrails(shown)
     previousCars = shown
     for (const vehicle of pool) {
       vehicle.visible = !!vehicle.count
@@ -789,6 +797,8 @@ export function cityScene(parent) {
   if (config.trees) {
     for (const [x, z] of land.grove) tile(x, z).items.push({ x, y: z, h: 0, kind: 'grove' })
   }
+  litSurface(mat)
+  litSurface(facade)
   const showGround = landscape(city),
     outer = outskirts(city, facade, mat)
   if (config.landmark) landmark(city, mat)
@@ -853,10 +863,13 @@ export function cityScene(parent) {
       outer(s)
       const snowy = s.weather === 'snow'
       trees?.color.set(snowy ? 0xd2ddea : s.weather === 'rain' ? 0xbac5c8 : 0xffffff)
+      trees?.color.multiplyScalar(1 - darkness.value * 0.83)
       wet.value = s.weather === 'rain' ? 1 : 0
       roadMat.color.set(snowy ? 0xffffff : s.weather === 'rain' ? 0x8896a2 : 0xffffff)
       roadMat.emissive.set(snowy ? 0x838b94 : 0)
       mat.emissive.set(snowy ? 0x252933 : 0)
+      roadMat.emissive.multiplyScalar(1 - darkness.value * 0.84)
+      mat.emissive.multiplyScalar(1 - darkness.value * 0.7)
       shadows.mesh.count = 0
       // Keep last frame's car footprints while the walkers choose their next step.
       const cordon = streetPhase(s.incident?.phase)

@@ -12,7 +12,7 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2312131d'/%3E%3Cpath d='M17 3 4 19h10l-3 10 17-17H18L23 3Z' fill='orange'/%3E%3C/svg%3E"
     />
     <title>Kurye Kariyeri • Ankara</title>
-    <link rel="stylesheet" href="style.css?v=8" />
+    <link rel="stylesheet" href="style.css?v=9" />
   </head>
   <body>
     <main id="home">
@@ -42,7 +42,9 @@
         <button class="square" data-action="pause" aria-label="Duraklat">
           <i data-icon="pause"></i>
         </button>
-        <button id="stats" data-action="shop"></button>
+        <button id="stats" data-action="shop">
+          <span><i aria-hidden="true"></i><time id="clock"></time></span><b id="balance"></b>
+        </button>
         <button class="square" data-action="shop" aria-label="Garaj">
           <i data-icon="shop"></i>
         </button>
@@ -86,6 +88,6 @@
     <div id="overlay" hidden>
       <section role="dialog" aria-modal="true" aria-labelledby="panelTitle" id="panel"></section>
     </div>
-    <script type="module" src="game.js?v=8"></script>
+    <script type="module" src="game.js?v=9"></script>
   </body>
 </html>

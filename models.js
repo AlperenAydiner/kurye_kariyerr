@@ -1,6 +1,6 @@
-import { config, bikes } from './settings.js?v=8'
+import { config, bikes } from './settings.js?v=9'
 import * as T from './three/three.module.min.js'
-import { texture, Batch, box, ball, group, tube, link, mesh, sign } from './geometry.js?v=8'
+import { texture, Batch, box, ball, group, tube, link, mesh, sign } from './geometry.js?v=9'
 const dark = 0x1b1b26,
   denim = 0x24314a,
   white = 0xfff2d7,
@@ -8,6 +8,8 @@ const dark = 0x1b1b26,
   silver = 0x99a6ae
 const glass = new T.MeshStandardMaterial({ color: 0x286f90, roughness: 0.18, metalness: 0.3 })
 const reflective = new T.MeshBasicMaterial({ color: 0xffeab5 })
+const lensColor = new T.Color(0xfff7d9)
+const headlight = new T.MeshBasicMaterial({ color: 0xb3c2cf })
 const tail = new T.MeshBasicMaterial({ color: 0xff3021 })
 const tyre = new T.TorusGeometry(0.245, 0.083, 10, 28)
 export function person(parent, color, mode = 'pedestrian') {
@@ -186,7 +188,7 @@ function bodywork(root, paint) {
       stripe.rotation.x = -0.17
       const lamp = ball(
         g,
-        reflective,
+        headlight,
         side * (sport ? 0.124 : ns ? 0.057 : 0.117),
         scoot ? 0.897 : 0.933,
         sport ? -0.946 : scoot ? -0.869 : -0.803,
@@ -347,7 +349,8 @@ function hardware(root, bin) {
     const led = mould(root, lens, k * 0.124, 0.748, 0.962, 0.233, 0.098, 0.06, 0.031)
     led.rotation.z = k * 0.24
     for (const j of [0, 1])
-      box(root, tail, k * 0.124, 0.736 + j * 0.026, 0.997, 0.175, 0.012, 0.008).rotation.z = k * 0.24
+      box(root, tail, k * 0.124, 0.736 + j * 0.026, 0.997, 0.175, 0.012, 0.008).rotation.z =
+        k * 0.24
     box(root, plastic, k * 0.21, 0.676, 0.916, 0.125, 0.059, 0.064)
     box(root, 0xff9322, k * 0.217, 0.683, 0.952, 0.088, 0.027, 0.017)
     if (config.quality > 0) {
@@ -362,10 +365,22 @@ function hardware(root, bin) {
           ),
         )
       }
-      mesh(root, new T.TubeGeometry(new T.CatmullRomCurve3(coil), 86, 0.007, 5, false), metal, 0, 0, 0)
+      mesh(
+        root,
+        new T.TubeGeometry(new T.CatmullRomCurve3(coil), 86, 0.007, 5, false),
+        metal,
+        0,
+        0,
+        0,
+      )
     }
   }
-  details.build(bin, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.48 }), true, false)
+  details.build(
+    bin,
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.48 }),
+    true,
+    false,
+  )
   const pipe = link(root, plastic, [0.271, 0.38, 0.921], [0.276, 0.413, 0.995], 0.062)
   const cap = mesh(root, new T.RingGeometry(0.036, 0.059, 24), metal, 0.276, 0.414, 0.997)
   cap.quaternion.copy(pipe.quaternion)
@@ -468,7 +483,9 @@ export function motorcycle(parent) {
   }
   let lastCompany = '',
     lastSpeed = -1
-  function update(s, company, anim, speed, time) {
+  function update(s, company, anim, speed, time, night) {
+    headlight.color.set(0xb3c2cf)
+    if (s.riding) headlight.color.lerp(lensColor, night)
     gloves.visible = s.camera === 2 && s.riding
     variants.forEach((g, i) => (g.visible = s.bike === i))
     paint.color.set(bikes[s.bike].color)

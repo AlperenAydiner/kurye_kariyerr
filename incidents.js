@@ -1,10 +1,10 @@
+import { day } from './shift.js?v=9'
+export { day } from './shift.js?v=9'
 // All outcomes are rolled once on contact. Saved cases contain data only.
-export const day = 90000
 export const sentence = 300000
 export const durations = { impact: 1400, police: 4700, rescue: 7900 }
 export const streetPhase = (phase) =>
   ['impact', 'police', 'report', 'rescue', 'dispatch'].includes(phase)
-export const gameDay = (s) => 1 + Math.floor((s.dutyTime || 0) / day)
 export function crash(s, victim, road, random = Math.random) {
   const speed = Math.round(Math.abs(s.velocity) * 3.6)
   const severe = random() < Math.min(0.65, speed / 115)
@@ -26,7 +26,7 @@ export function crash(s, victim, road, random = Math.random) {
     angle: road ? road.h + (road.offset > 0 ? Math.PI : 0) : s.heading,
   }
 }
-export function tickCases(s, dt, now) {
+export function tickCases(s, dt, now, allowHearing = true) {
   if (s.incident) {
     const c = s.incident
     if (c.phase === 'cell' && now >= c.until) return advanceCase(s, now)
@@ -37,7 +37,7 @@ export function tickCases(s, dt, now) {
     return false
   }
   s.dutyTime = (s.dutyTime || 0) + dt
-  if (s.docket?.length && s.docket[0].due <= s.dutyTime) {
+  if (allowHearing && s.docket?.length && s.docket[0].due <= s.dutyTime) {
     s.incident = s.docket.shift()
     return true
   }
@@ -124,7 +124,7 @@ export function caseText(s) {
           ' oyun günü sonra. ' +
           (s.rehearsal
             ? 'Denemede zaman ileri alınacak.'
-            : 'Bir oyun günü 90 saniye. Sürüşe devam edebilirsin.'),
+            : 'Bir oyun günü 6 dakika. Sürüşe devam edebilirsin.'),
         s.rehearsal ? 'Duruşmaya geç' : 'Sokağa dön',
       ]
     case 'court':

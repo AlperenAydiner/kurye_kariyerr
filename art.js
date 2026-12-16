@@ -1,17 +1,19 @@
-import { justice } from './justice.js?v=8'
-import { response } from './response.js?v=8'
-import { streetPhase } from './incidents.js?v=8'
-import { floorHeight } from './surfaces.js?v=8'
-import { config } from './settings.js?v=8'
-import { quality, reflect } from './lighting.js?v=8'
-import { height, grade } from './terrain.js?v=8'
-import { environment } from './weather.js?v=8'
+import { nightLights, darkness } from './night.js?v=9'
+import { sunlight } from './shift.js?v=9'
+import { justice } from './justice.js?v=9'
+import { response } from './response.js?v=9'
+import { streetPhase } from './incidents.js?v=9'
+import { floorHeight } from './surfaces.js?v=9'
+import { config } from './settings.js?v=9'
+import { quality, reflect } from './lighting.js?v=9'
+import { height, grade } from './terrain.js?v=9'
+import { environment } from './weather.js?v=9'
 import * as T from './three/three.module.min.js'
-import { cityScene } from './city.js?v=8'
-import { interiors } from './interiors.js?v=8'
-import { person, motorcycle, parcel } from './models.js?v=8'
-import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js?v=8'
-import { mesh, group, texture } from './geometry.js?v=8'
+import { cityScene } from './city.js?v=9'
+import { interiors } from './interiors.js?v=9'
+import { person, motorcycle, parcel } from './models.js?v=9'
+import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js?v=9'
+import { mesh, group, texture } from './geometry.js?v=9'
 
 export const cameras = ['Takip', 'Geniş açı', 'Kask', 'Cadde']
 export const turn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -92,6 +94,7 @@ function setup(canvas) {
   scene.background = new T.Color(0x414757)
   reflect(scene)
   const sky = environment(scene)
+  const lamps = nightLights(scene, canvas)
   const world = cityScene(scene),
     rooms = interiors(scene)
   const navigate = navigation(scene)
@@ -304,6 +307,8 @@ function setup(canvas) {
       return
     }
     const city = s.scene === 'city'
+    const solar = sunlight(s)
+    darkness.value = city ? solar.night : 0
     world.city.visible = city
     if (city) world.update(s, time)
     rooms(s, anim)
@@ -321,7 +326,7 @@ function setup(canvas) {
     shade.rotation.order = 'YXZ'
     shade.rotation.y = bike.root.rotation.y
     shade.rotation.x = -Math.PI / 2 + bike.root.rotation.x
-    bike.update(s, company, anim, Math.round(Math.abs(s.velocity) * 3.6), time)
+    bike.update(s, company, anim, Math.round(Math.abs(s.velocity) * 3.6), time, darkness.value)
     rider.root.visible = s.riding && s.camera < 2
     rider.root.position.copy(v(s, base))
     rider.root.rotation.order = 'YXZ'
@@ -359,7 +364,8 @@ function setup(canvas) {
         rider.root.visible = walker.root.visible = bike.root.visible = shade.visible = false
       rescue.update(incident, camera, time)
     }
-    sky(s, camera, time)
+    sky(s, camera, time, solar)
+    lamps(s, camera, base)
     renderer.render(scene, camera)
   }
 }

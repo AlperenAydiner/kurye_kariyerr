@@ -1,5 +1,5 @@
-import { valid, point, ahead, bearing, distance } from './world.js?v=8'
-import { parkedAt, contact, bikeHit } from './contacts.js?v=8'
+import { valid, point, ahead, bearing, distance } from './world.js?v=9'
+import { parkedAt, contact, bikeHit } from './contacts.js?v=9'
 
 const occupied = (x, y, r) => parkedAt(x, y, r) || contact(x, y, r)
 export function passable(s, x, y, h = s.heading) {

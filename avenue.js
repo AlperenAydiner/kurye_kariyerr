@@ -1,7 +1,7 @@
-import { apartments, bankElevation } from './frontage.js?v=8'
+import { apartments, bankElevation } from './frontage.js?v=9'
 import data from './ankara.js?v=3'
-import { config } from './settings.js?v=8'
-import { frame } from './streets.js?v=8'
+import { config } from './settings.js?v=9'
+import { frame } from './streets.js?v=9'
 
 // Index all driveable street segments. Check the facade normal against the
 // closest point so courtyard walls keep their cheaper finish.
@@ -116,6 +116,7 @@ export function streetWall(batch, glass, id, j, x, z, dx, dz, len, floors) {
       // Deep reveals, lighter inner frames, and a dark recess behind the glass.
       quad(u, center, 0.034, w + 0.22, h + 0.22, trim)
       quad(u, center, 0.053, w + 0.12, h + 0.13, rim)
+      const paneStart = glass.uv.length
       pane(
         u,
         center,
@@ -124,6 +125,10 @@ export function streetWall(batch, glass, id, j, x, z, dx, dz, len, floors) {
         h,
         modern ? 0x27455b : [0x324354, 0x1c2934, 0x3c5058, 0x253444][(i + id + level) % 4],
       )
+      // Stable window identities keep the same rooms lit across tile reloads.
+      const room = Math.abs(Math.sin(id * 89 + level * 29 + i * 11 + j * 17) * 438.21) % 1
+      if (room > 0.65)
+        for (let k = paneStart; k < glass.uv.length; k += 2) glass.uv[k] += room > 0.94 ? 4 : 2
       quad(u + w * 0.1, center, 0.092, 0.062, h, rim)
       if (modern || step > 3.6) quad(u, center + h * 0.26, 0.096, w, 0.048, rim)
       if (detail && config.quality >= 2) {

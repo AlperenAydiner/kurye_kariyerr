@@ -7,7 +7,7 @@ import {
   remaining,
   sentence,
   tickCases,
-} from '../public/incidents.js?v=9'
+} from '../public/incidents.js?v=10'
 import { nearby, body, struckWalker } from '../public/contacts.js?v=9'
 
 const player = { velocity: 14, stage: 'deliver', order: { home: 22 }, cargo: true }

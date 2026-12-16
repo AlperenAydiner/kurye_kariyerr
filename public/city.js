@@ -1,6 +1,6 @@
 import { litSurface, vehicleLights, darkness } from './night.js?v=9'
 import { walkers } from './walkers.js?v=9'
-import { streetPhase } from './incidents.js?v=9'
+import { streetPhase } from './incidents.js?v=10'
 import { wildlife } from './wildlife.js?v=9'
 import { leaves, plant } from './trees.js?v=9'
 import { trafficSigns } from './signals.js?v=9'

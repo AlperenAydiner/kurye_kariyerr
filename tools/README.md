@@ -55,11 +55,11 @@ Trafik ışıklarının konumları ve yaya geçitleri harita verisinden gelir. I
 
 `node tools/incidents.mjs` yaya temasını, farklı yaralanmaları, birden fazla duruşmanın sırasını, beraati ve kayıt sonrası tahliyeyi sınar. Manuel sürüşte yaklaşık 4 km/sa üzerindeki yaya temasları olay başlatır. Otomatik sürüş yayaya yol verir. Hüküm ve yaralanma olasılıkları oyun kurgusudur.
 
-`?senaryo=kaza` bağlantısı kariyere yazmadan ağır bir vakayı canlandırır. Denemede hastane aşamasından mahkemeye geçilebilir. Kariyerde bir oyun günü 6 dakikalık aktif oyun süresidir. Beş dakikalık ceza ise cihaz saatine göre işler. Kayıt, teslimatla birlikte dosyaları ve tahliye zamanını saklar.
+`?senaryo=kaza` bağlantısı kariyere yazmadan ağır bir vakayı canlandırır. Denemede hastane aşamasından mahkemeye geçilebilir. Kariyerde bir oyun günü 12 dakikalık aktif oyun süresidir. Beş dakikalık ceza ise cihaz saatine göre işler. Kayıt, teslimatla birlikte dosyaları ve tahliye zamanını saklar.
 
 ## Oyun saati ve günlük kazanç
 
-Oyun günü 06.00’da başlar ve 6 dakikalık aktif oyun süresi boyunca ilerler. Mola, menüler, olay sahneleri ve arka planda geçen süre sayılmaz. Eski kayıtlardaki gün ve duruşma tarihleri yeni süreye dönüştürülür. Önceki sürümün günlük kazanç dökümü olmadığı için günlük sayaç sıfırdan başlar. Cüzdan ve toplam teslimat sayısı korunur.
+Oyun günü 06.00’da başlar ve 12 dakikalık aktif oyun süresi boyunca ilerler. Mola, menüler, olay sahneleri ve arka planda geçen süre sayılmaz. Eski kayıtlardaki gün ve duruşma tarihleri yeni süreye dönüştürülür. Altı dakikalık sürümdeki günlük paket ve kazanç sayaçları korunur. Günlük kazanç kaydı olmayan daha eski sürümlerde bu sayaçlar sıfırdan başlar. Cüzdan ve toplam teslimat sayısı korunur.
 
 Tüm şirketlerde paket ücreti bahşişle 900 ₺ eder. Üçüncü pakette 300 ₺ günlük prim ödenir. Ekipmansız üç paket 3.000 ₺, dört paket 3.900 ₺ kazandırır. Ekipman ve ek paketler daha fazla kazanç sağlayabilir. Bir teslimat için tamamlandığı gün esas alınır.
 

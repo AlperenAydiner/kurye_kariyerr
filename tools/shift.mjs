@@ -9,14 +9,14 @@ import {
   reward,
   goal,
   fee,
-} from '../public/shift.js?v=9'
-import { tickCases } from '../public/incidents.js?v=9'
+} from '../public/shift.js?v=10'
+import { tickCases } from '../public/incidents.js?v=10'
 import { dispatch } from '../public/dispatch.js?v=9'
 import { spawn, roadDistance, distance, route, valid } from '../public/world.js?v=9'
 
 const s = { count: 0, money: 0, stage: 'deliver', cargo: true }
 initShift(s)
-assert.equal(day, 360000)
+assert.equal(day, 720000)
 assert.equal(clock(s), '06:00')
 tickCases(s, day / 4, 0)
 assert.equal(clock(s), '12:00')
@@ -66,6 +66,23 @@ assert.equal(old.docket[0].due - old.dutyTime, 2 * day)
 assert.equal(old.incident.until, 123456)
 assert.equal(old.money, 120)
 assert.equal(old.count, 3)
+const sixMinuteSave = {
+  dutyTime: 630000,
+  shift: { number: 2, packages: 3, earnings: 3000 },
+  money: 3900,
+  incident: { due: 1350000, until: 999999 },
+  docket: [{ due: 1710000 }],
+}
+initShift(sixMinuteSave)
+initShift(sixMinuteSave)
+assert.equal(clock(sixMinuteSave), '00:00')
+assert.equal(sixMinuteSave.incident.due - sixMinuteSave.dutyTime, day * 2)
+assert.equal(sixMinuteSave.docket[0].due - sixMinuteSave.dutyTime, day * 3)
+assert.equal(sixMinuteSave.incident.until, 999999)
+assert(!rollover(sixMinuteSave))
+assert.equal(sixMinuteSave.shift.earnings, 3000)
+assert.equal(reward(sixMinuteSave, fee).premium, 0)
+assert.equal(sixMinuteSave.money, 4800)
 const free = {}
 initShift(free, 22)
 assert.equal(clock(free), '22:00')

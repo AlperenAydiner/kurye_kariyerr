@@ -1,5 +1,5 @@
-import { day } from './shift.js?v=9'
-export { day } from './shift.js?v=9'
+import { day } from './shift.js?v=10'
+export { day } from './shift.js?v=10'
 // All outcomes are rolled once on contact. Saved cases contain data only.
 export const sentence = 300000
 export const durations = { impact: 1400, police: 4700, rescue: 7900 }
@@ -124,7 +124,7 @@ export function caseText(s) {
           ' oyun günü sonra. ' +
           (s.rehearsal
             ? 'Denemede zaman ileri alınacak.'
-            : 'Bir oyun günü 6 dakika. Sürüşe devam edebilirsin.'),
+            : 'Bir oyun günü 12 dakika. Sürüşe devam edebilirsin.'),
         s.rehearsal ? 'Duruşmaya geç' : 'Sokağa dön',
       ]
     case 'court':

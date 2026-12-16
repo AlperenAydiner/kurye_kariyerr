@@ -1,5 +1,5 @@
 // The working day runs from 06:00 to 06:00. Use the same active clock for court dates.
-export const day = 360 * 1000
+export const day = 12 * 60 * 1000
 export const target = 3
 export const bonus = 300
 export const fee = 900
@@ -23,14 +23,17 @@ function newShift(s) {
   s.shift = { number: gameDay(s), packages: 0, earnings: 0 }
 }
 export function initShift(s, startHour = 6) {
-  if (s.shift) return
-  if (s.dutyTime != null) {
-    // Migrate v8 saves in day units, including open and queued court dates.
-    const factor = day / 90000
+  // v8 had a 90-second clock. v9 added daily totals and a six-minute clock.
+  // Keep the same game time, completed jobs and hearing dates across upgrades.
+  const previousDay = s.dayLength ?? (s.shift ? 360000 : 90000)
+  if (s.dutyTime == null) s.dutyTime = (((startHour + 18) % 24) * day) / 24
+  else if (previousDay !== day) {
+    const factor = day / previousDay
     s.dutyTime *= factor
     for (const c of [s.incident, ...(s.docket || [])]) if (c?.due != null) c.due *= factor
-  } else s.dutyTime = (((startHour + 18) % 24) * day) / 24
-  newShift(s)
+  }
+  s.dayLength = day
+  if (!s.shift) newShift(s)
 }
 export function rollover(s) {
   if (s.shift.number === gameDay(s)) return false

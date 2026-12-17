@@ -7,7 +7,7 @@ import {
   cars,
   climates,
   staticKeys,
-} from './settings.js?v=9'
+} from './settings.js?v=12'
 import { $, icon, save } from './ui.js?v=4'
 
 export function tester({ open, close, companies, cameras, key, hasSave, onApply }) {

@@ -1,3 +1,6 @@
+import { sitePlay, siteJob } from './siteplay.js?v=12'
+import { estateName, estateOrder, blockName, inEstate } from './estate.js?v=12'
+import { beginChase, finishChase, pursue, walkCell } from './pursuit.js?v=12'
 import {
   initShift,
   gameDay,
@@ -12,6 +15,7 @@ import {
 } from './shift.js?v=10'
 import {
   residence,
+  estateEntrance,
   bed,
   closed,
   offDuty,
@@ -19,16 +23,24 @@ import {
   sleepUntilMorning,
   routeLength,
   distanceText,
-} from './duty.js?v=11'
-import { dispatch } from './dispatch.js?v=11'
-import { roadAt, instruction, permitted } from './rules.js?v=9'
-import { passable, passAround } from './motion.js?v=11'
-import { crash, advanceCase, caseText, remaining, tickCases, durations } from './incidents.js?v=11'
+} from './duty.js?v=12'
+import { dispatch } from './dispatch.js?v=12'
+import { roadAt, instruction, permitted } from './rules.js?v=12'
+import { passable, passAround } from './motion.js?v=12'
+import { crash, advanceCase, caseText, remaining, tickCases, durations } from './incidents.js?v=12'
 import { nearby, struckWalker } from './contacts.js?v=9'
-import { tour } from './boulevard.js?v=9'
-import { config, optionsKey, weather, climates, bikes, starts, orderDelay } from './settings.js?v=9'
-import { tester } from './tester.js?v=9'
-import { grade } from './terrain.js?v=9'
+import { tour } from './boulevard.js?v=12'
+import {
+  config,
+  optionsKey,
+  weather,
+  climates,
+  bikes,
+  starts,
+  orderDelay,
+} from './settings.js?v=12'
+import { tester } from './tester.js?v=12'
+import { grade } from './terrain.js?v=12'
 import {
   $,
   icon,
@@ -60,9 +72,9 @@ import {
   valid,
   nearest,
   route,
-} from './world.js?v=11'
-import { draw, cameras, turn, cameraBearing } from './art.js?v=11'
-import { map, atlasControls } from './map.js?v=11'
+} from './world.js?v=12'
+import { draw, cameras, turn, cameraBearing } from './art.js?v=12'
+import { map, atlasControls } from './map.js?v=12'
 
 const companies = [
   { name: 'Yemeksepeti', color: '#ec1854', tip: 20, tag: 'YS' },
@@ -161,7 +173,7 @@ function endDuty(stage) {
 }
 function stopWork(stage) {
   // Before pickup the player can give the job back. Once loaded, finish it first.
-  if (s.held || s.cargo || s.stage === 'return' || s.stage === 'down') {
+  if (s.site || s.held || s.cargo || s.stage === 'return' || s.stage === 'down') {
     s.afterOrder = stage
     closePanel()
     refresh()
@@ -172,7 +184,7 @@ function stopWork(stage) {
   } else endDuty(stage)
 }
 function checkClosing() {
-  if (free || s.incident) return
+  if (free || s.incident || s.chase) return
   const plan = closingPlan(s)
   if (plan === 'now') {
     endDuty('homebound')
@@ -197,7 +209,9 @@ function nextOrder() {
 function newOrder() {
   if (closed(s)) return endDuty('homebound')
   s.readyAt = 0
-  const [shop, home] = dispatch(s)
+  const [shop, destination] = dispatch(s)
+  const gated = (s.offers + 1) % 5 === 0
+  const home = gated ? estateEntrance : destination
   s.recentHomes = [...(s.recentHomes || []), home.id].slice(-8)
   s.lastShop = shop.id
   s.order = {
@@ -207,6 +221,8 @@ function newOrder() {
     door: (s.offers + 1) % 3,
     customer: s.offers % customers.length,
   }
+  // Every fifth offer has a longer gated delivery.
+  if (gated) Object.assign(s.order, estateOrder(Math.floor(s.offers / 5)))
   s.offers++
   s.stage = 'offer'
   persist()
@@ -223,6 +239,7 @@ function offer() {
   const leg = (from, to) => distanceText(routeLength(from, route(from, to, 'city', true)))
   const pickupDistance = leg(s.riding ? s : s.park, shop.curb)
   const deliveryDistance = leg(shop.curb, home.curb)
+  const address = s.order.block != null ? home.address + ' No. ' + home.number : home.address
   openPanel(
     'offer',
     'YENİ SİPARİŞ',
@@ -231,7 +248,7 @@ function offer() {
     <div class="row"><div class="tag" style="background:${company().color}">${company().tag}</div>
       <span>${company().name}<strong>${shop.food}</strong></span><h3>${cash(pay())}</h3></div>
     <div class="tip">${icon('box')}<span><h3>${shop.name}</h3>${shop.address}</span></div>
-    <div class="tip">${icon('pin')}<span><h3>${home.name}</h3>${home.address} · Kat ${s.order.floor}</span></div>
+    <div class="tip">${icon('pin')}<span><h3>${s.order.block != null ? estateName + ' · ' + blockName(s) : home.name}</h3>${address} · Kat ${s.order.floor}</span></div>
     <div class="trip"><span>Restorana <b>${pickupDistance}</b></span><span>Teslimat <b>${deliveryDistance}</b></span></div>
     </div><div>
     <p>${progressText()}</p>
@@ -309,21 +326,30 @@ function start(guided = config.mode === 'tour', rehearsal = false, nightRide = f
   if (nightRide) s.weather = 'clear'
   if (!guided) s.pan = 0
   if (rehearsal) {
-    s.rehearsal = true
-    s.velocity = 14
     s.weather = 'clear'
-    const victim = { ...ahead(s, s.heading, 1.25), seed: 13, radius: 0.31 }
-    crash(s, victim, roadAt(victim.x, victim.y, s.heading), () => 0.2)
+    if (rehearsal === 'site') site.startTrial()
+    else {
+      s.rehearsal = 'crash'
+      s.stage = 'drill'
+      s.camera = 0
+      s.crossing = {
+        ...ahead(s, s.heading, 16),
+        a: s.heading + Math.PI / 2,
+        seed: 100005,
+        radius: 0.34,
+      }
+      s.crossing.center = point(s.crossing.x, s.crossing.y)
+    }
   }
   if (s.incident) syncCase()
   else if (guided) visit(0)
   else if (fresh && !free) nextOrder()
   else {
     checkClosing()
-    if (s.stage === 'wait' && (!config.delay || Date.now() >= s.readyAt)) newOrder()
+    if (!s.chase && s.stage === 'wait' && (!config.delay || Date.now() >= s.readyAt)) newOrder()
     else {
       refresh()
-      if (s.stage === 'offer') offer()
+      if (!s.chase && s.stage === 'offer') offer()
     }
   }
   if (!s.incident) showCase()
@@ -414,7 +440,7 @@ function help() {
   const tips = [
     [
       'walk',
-      'Motorla ilerlemek için kumandayı yukarı it. Sağa ve sola yön ver, fren için aşağı çek. Durduktan sonra bırakıp yeniden aşağı çekersen geri gidersin. Mola menüsünden okları veya çubuğu ayrı pedallarla kullanabilirsin. Yürürken çubuk kameraya göre yön verir. Klavyede WASD veya yön tuşlarını kullan.',
+      'Ok tuşlarıyla yön ver, GAZ ile hızlan ve FREN ile yavaşla. Tek çubuk kullanıyorsan kumandayı yukarı it. Sağa ve sola yön ver, fren için aşağı çek. Durduktan sonra bırakıp yeniden aşağı çekersen geri gidersin. Mola menüsünden okları veya çubuğu ayrı pedallarla kullanabilirsin. Yürürken çubuk kameraya göre yön verir. Klavyede WASD veya yön tuşlarını kullan.',
     ],
     [
       'camera',
@@ -439,6 +465,14 @@ function help() {
     [
       'star',
       'Gün 06.00’da başlar ve 12 dakika sürer. Akşam sokak lambaları ve motor farı otomatik yanar. Uzun farı sürüş kontrollerinden veya L tuşuyla açabilirsin. Paket başına bahşişle birlikte 900 ₺ kazanırsın. Her gün üçüncü pakette 300 ₺ prim alırsın. Sonrasında teslimatlara devam edebilirsin.',
+    ],
+    [
+      'home',
+      'Vadi Park her beşinci teklifte çıkar. Motoru dışarı park et, kaskını çıkar ve daireye yürü. İptal 500 ₺. Kavga sırasında hareket edebilir, Vur (E) veya Koru (Q) tuşlarını kullanabilirsin. Toplu dava cezası 45 saniye.',
+    ],
+    [
+      'bike',
+      'Kaza denemesinde motoru kendin sür. 112’yi ara, polise ifade ver veya kaçmayı seç. Takipte 90 metre fark açabilir ya da 20 saniye sonra 25 metre önde kalabilirsin. Plakan dosyada kalır. Denemelerde hapis 45 saniyedir.',
     ],
     ['box', 'Restorana gir, paketi tezgahtan al. Dışarı çıkıp motorun çantasına yerleştir.'],
     [
@@ -472,7 +506,7 @@ function updateClock() {
   $('stats').classList.toggle('night', hour(s) >= 18 || hour(s) < 6)
 }
 function dutyControls() {
-  if (free) return ''
+  if (free || s.incident || s.chase) return ''
   if (s.scene === 'flat') return chip('leaveFlat', 'Evden çık', 'door')
   const buttons = []
   let note = ''
@@ -507,6 +541,7 @@ function pause() {
     ${!free && s.previousShift ? `<p>Dün · ${s.previousShift.packages} paket · ${cash(s.previousShift.earnings)}</p>` : ''}
     ${s.docket?.length ? s.docket.map((c) => '<p>Dosya #' + c.id + ' · Duruşmaya ' + Math.ceil((c.due - s.dutyTime) / 1000) + ' sn</p>').join('') : ''}
     ${dutyControls()}
+    ${s.rehearsal ? chip('retry', 'Senaryoyu yeniden başlat', 'play') : ''}
     ${go('close', 'DEVAM ET')}${chip('controls', 'Sürüş kontrolleri', 'bike')}${chip('help', 'Nasıl oynanır?', 'help')}
     ${chip('toggle', sound ? 'Sesi kapat' : 'Sesi aç', sound ? 'volume' : 'mute')}
     ${s.stage === 'offer' ? chip('company', 'Şirket değiştir', 'bike') : ''}
@@ -538,7 +573,7 @@ function menu() {
   persist()
   release()
   playing = false
-  $('game').classList.remove('incident')
+  $('game').classList.remove('incident', 'cell', 'chasing')
   $('caseHud').hidden = true
   $('home').hidden = false
   $('game').hidden = true
@@ -547,7 +582,63 @@ function menu() {
   summary()
   closePanel()
 }
+function resetTrial() {
+  const kind = s.rehearsal
+  menu()
+  start(false, kind)
+}
+function trialDone(message) {
+  release()
+  s.stage = 'complete'
+  s.crossing = null
+  s.site = null
+  s.held = s.cargo = false
+  s.order = null
+  s.scene = 'city'
+  s.riding = true
+  Object.assign(s, spawn)
+  s.heading = startAngle
+  s.pan = 0
+  refresh()
+  openPanel(
+    'complete',
+    'DENEME BİTTİ',
+    `<h3>${message}</h3><p>Kariyer kaydın değişmedi.</p>${go('retry', 'TEKRAR DENE')}${chip('home', 'Ana menü', 'home')}`,
+  )
+}
+function leaveSite() {
+  if (s.rehearsal)
+    return trialDone(
+      s.site.cancelled ? 'İptal cezası · −500 ₺' : 'Teslimat tamamlandı · ' + cash(s.money),
+    )
+  s.site = null
+  s.held = s.cargo = false
+  s.riding = true
+  s.pan = 0
+  s.heading = s.parkAngle
+  s.camera = config.camera
+  change('offer', 'city', s.park)
+  nextOrder()
+}
+const site = sitePlay({
+  state: () => s,
+  change,
+  refresh,
+  open: openPanel,
+  close: closePanel,
+  chip,
+  finish: leaveSite,
+  trial: syncCase,
+  animate,
+  release,
+})
+$('siteTrial').onclick = () => start(false, 'site')
+$('crashTrial').onclick = () => start(false, 'crash')
+$('strike').onclick = site.punch
+$('guardBlock').onclick = site.cover
 const actions = {
+  ...site.actions,
+  retry: resetTrial,
   close: exitPanel,
   help,
   controls: () =>
@@ -629,6 +720,25 @@ document.addEventListener('click', (e) => {
 })
 
 function job() {
+  if (s.chase)
+    return [
+      null,
+      'Polis takibi · ' + Math.round(s.chase.gap) + ' m',
+      s.chase.duration < 20 ? '90 m fark aç veya teslim ol' : '25 m fark aç veya teslim ol',
+      'Teslim ol',
+    ]
+  if (s.stage === 'drill')
+    return [
+      null,
+      'Yaya kazası · Deneme',
+      'Gazla ilerle. Frenle durabilir veya yön değiştirebilirsin.',
+      'Başa dön',
+    ]
+  if (s.stage === 'complete') return [null, 'Deneme tamamlandı', 'Kariyerin korunuyor', 'Ana menü']
+  if (s.site) {
+    const job = siteJob(s)
+    if (job) return job
+  }
   if (s.stop != null)
     return [
       null,
@@ -695,6 +805,10 @@ function job() {
     case 'load':
       return [besideBike(), 'Motora dön', 'Paketi çantaya koy', 'Çantaya koy']
     case 'deliver':
+      if (s.order.block != null)
+        return s.riding
+          ? [home.curb, estateName, blockName(s) + ' · Güvenlik girişi', 'Site yoluna gir']
+          : [s.park, 'Motora dön', estateName, 'Motora bin']
       if (!s.riding && distance(s.park, home.curb) > 5)
         return [s.park, home.name, 'Paket çantada', 'Motora bin']
       return [
@@ -712,6 +826,7 @@ function job() {
     case 'return':
       return [exit, 'Asansöre dön', 'Zemin kata in', 'Zemine in']
     case 'down':
+      if (s.site) return [exit, 'Site bahçesine dön', 'Motor güvenliğin önünde', 'Bahçeye çık']
       return [
         exit,
         'Sokağa dön',
@@ -734,12 +849,29 @@ function updateDistance() {
 function refresh() {
   const [dest, title, detail, label] = job()
   target = rideBack ? s.park : dest
-  const radius = s.riding ? 4.2 : target === s.park ? 1.95 : s.scene === 'city' ? 1.18 : 0.78
-  near = !target || distance(s, target) <= radius
+  const radius = inEstate(s)
+    ? s.riding
+      ? 1.22
+      : 1.04
+    : s.riding
+      ? 4.2
+      : target === s.park
+        ? 1.95
+        : s.scene === 'city'
+          ? 1.18
+          : 0.78
+  // A manually driven scooter can stop anywhere between the marker and the barrier.
+  near =
+    !target ||
+    distance(s, target) <= radius ||
+    (s.stage === 'gate' && s.y < target.y && Math.abs(s.x) < 4.5)
   if (near) auto = false
   points = near ? [] : route(s, target, s.scene, s.riding)
   const button = near ? (rideBack ? 'Motora bin' : label) : auto ? 'Durdur' : 'Rotayı izle'
-  const canRide = s.scene === 'city' && !s.held
+  const canRide = s.scene === 'city' && !s.held && !s.rehearsal && !s.chase
+  $('game').classList.toggle('chasing', !!s.chase)
+  $('actions').hidden = !!anim || s.stage === 'fight'
+  $('combat').hidden = s.stage !== 'fight'
   const ridingLabel = s.riding
     ? 'İn'
     : distance(s, s.park) <= 1.95
@@ -782,6 +914,7 @@ function refresh() {
     inputLayout()
     $('camera').hidden = !s.riding
     $('mapButton').hidden = s.scene !== 'city'
+    $('speed').classList.toggle('estate', inEstate(s))
   }
   updateDistance()
   if (s.scene === 'city') map($('radar'), s, points)
@@ -795,8 +928,8 @@ function change(stage, scene = s.scene, position = s) {
   s.y = position.y
   s.moving = false
   s.velocity = s.lean = 0
-  if (scene !== 'city') s.heading = 0
-  else if (!s.riding && position !== s) s.heading = bearing(s, s.park)
+  if (scene !== 'city' && scene !== 'estate') s.heading = 0
+  else if (scene === 'city' && !s.riding && position !== s) s.heading = bearing(s, s.park)
   auto = false
   rideBack = false
   refresh()
@@ -810,7 +943,7 @@ function inputLayout() {
   $('pedals').hidden = mode === 'stick'
 }
 function toggleBike() {
-  if (s.incident) return
+  if (s.incident || s.chase || s.rehearsal) return
   if (anim || panel || s.scene !== 'city' || s.held) return
   release()
   if (s.riding) {
@@ -869,6 +1002,12 @@ function delivered() {
 }
 function interact() {
   if (panel || anim || !playing || s.incident) return
+  if (s.chase) {
+    finishChase(s, 'surrender')
+    return syncCase()
+  }
+  if (s.stage === 'drill') return resetTrial()
+  if (s.stage === 'complete') return menu()
   if (s.stop != null && !rideBack && s.stop + 1 < tour.length) return visit(s.stop + 1)
   if (s.stage === 'free' && !rideBack) return menu()
   if (s.stage === 'wait' && !rideBack) return atlas()
@@ -878,6 +1017,13 @@ function interact() {
     if (!auto) s.velocity = 0
     refresh()
     return
+  }
+  if (s.site && site.interact()) return
+  if (!rideBack && s.stage === 'deliver' && s.order.block != null) {
+    if (!s.riding) return toggleBike()
+    s.park = point(s.x, s.y)
+    s.parkAngle = s.heading
+    return site.enter()
   }
   if (rideBack || (s.riding && s.stage !== 'offer')) return toggleBike()
   switch (s.stage) {
@@ -1016,7 +1162,7 @@ function steer(e) {
   const { x, y, width } = $('stick').getBoundingClientRect()
   let dx = e.clientX - x - width / 2,
     dy = e.clientY - y - width / 2
-  if (s.riding && config.drive === 'split') dy = 0
+  if (!s.incident && s.riding && config.drive === 'split') dy = 0
   const length = Math.hypot(dx, dy)
   const raw = clamp((length / width - 0.042) / 0.257, 0, 1)
   const scale = (raw * (0.48 + 0.52 * raw)) / (length || 1)
@@ -1051,7 +1197,9 @@ window.addEventListener('keydown', (e) => {
   }
   if (panel || !playing || anim || e.repeat) return
 
+  if (s.stage === 'fight' && !s.incident && e.code === 'KeyQ') return site.cover()
   if (s.incident) {
+    if (s.incident.phase === 'cell') keys.add(e.code)
     if (e.code === 'KeyE' || e.code === 'Space') {
       e.preventDefault()
       $('caseNext').click()
@@ -1136,9 +1284,13 @@ function trafficGuide() {
 function showCase() {
   const c = s.incident
   $('game').classList.toggle('incident', !!c)
+  $('game').classList.toggle('cell', c?.phase === 'cell')
   $('caseHud').hidden = !c
+  if (c?.phase === 'cell') $('stick').hidden = false
   if (!c) return
-  const [title, detail, action] = caseText(s)
+  const [title, detail, action, alt] = caseText(s)
+  $('caseAlt').hidden = !alt
+  $('caseAlt').textContent = alt || ''
   $('caseNumber').textContent =
     (s.rehearsal ? 'Deneme' : 'Ankara') + ' · Dosya ' + String(c.id).padStart(3, '0')
   $('caseTitle').textContent = title
@@ -1158,7 +1310,8 @@ function syncCase() {
   if (!s.incident) {
     lastLabel = ''
     refresh()
-    notify(s.docket?.length ? 'Duruşma takvimi Mola menüsünde' : 'Dosya kapandı')
+    if (s.chase) notify('Takip başladı · Haritadaki kırmızı araç polis')
+    else notify(s.docket?.length ? 'Duruşma takvimi Mola menüsünde' : 'Dosya kapandı')
   } else {
     const phase = s.incident.phase
     if (phase === 'impact') tone(85, 0.5)
@@ -1168,14 +1321,31 @@ function syncCase() {
   }
   persist()
 }
-$('caseNext').onclick = () => {
-  if (!playing || panel || !s.incident || $('caseNext').hidden) return
-  if (advanceCase(s, Date.now())) syncCase()
+function caseAction(alt) {
+  const c = s.incident
+  if (!playing || panel || !c || $(alt ? 'caseAlt' : 'caseNext').hidden) return
+  if (alt && c.phase === 'report') {
+    beginChase(s)
+    return syncCase()
+  }
+  if (c.phase === 'court') c.defense = alt ? 'record' : 'accept'
+  if (!advanceCase(s, Date.now())) return
+  syncCase()
+  if (!s.incident && s.rehearsal)
+    return trialDone(
+      c.kind === 'group'
+        ? 'Toplu dava · Tahliye'
+        : c.guilty
+          ? 'Ceza tamamlandı · Tahliye'
+          : 'Beraat',
+    )
 }
+$('caseNext').onclick = () => caseAction(false)
+$('caseAlt').onclick = () => caseAction(true)
 function updateShift(dt) {
   const now = Date.now()
   // Finish the current handover or lift animation before a scheduled hearing.
-  if (tickCases(s, dt, now, !anim)) syncCase()
+  if (tickCases(s, dt, now, !anim && !s.chase && !s.site)) syncCase()
   checkClosing()
   updateClock()
   if (rollover(s)) {
@@ -1215,7 +1385,7 @@ function move(dt) {
   }
   const guide = trafficGuide()
   const motor = bikes[s.bike]
-  const speed = s.riding ? motor.speed / 3.6 : equipped(1) ? 4.45 : 3.28
+  const speed = s.riding ? (inEstate(s) ? 5.2 : motor.speed / 3.6) : equipped(1) ? 4.45 : 3.28
   const incline = s.scene === 'city' ? grade(s.x, s.y, s.heading) : 0
   const grip = s.weather === 'snow' ? 0.74 : s.weather === 'rain' ? 0.87 : 1
   const acceleration = s.riding ? motor.accel * grip - 9.81 * incline : 12
@@ -1267,6 +1437,7 @@ function move(dt) {
       const lane = guide?.road
       if (
         config.assist &&
+        !s.crossing &&
         lane &&
         !lane.wrong &&
         s.velocity > 1.5 &&
@@ -1296,7 +1467,7 @@ function move(dt) {
     } else {
       steering = 0
       if (manual) {
-        heading = Math.atan2(dx, -dy) + (s.scene === 'city' ? cameraBearing : 0)
+        heading = Math.atan2(dx, -dy) + (s.scene === 'city' || inEstate(s) ? cameraBearing : 0)
         s.heading += turn(s.heading, heading) * (1 - Math.exp(-dt * 15))
       }
       s.velocity = approach(s.velocity, manual ? strength * speed : 0, dt * (manual ? 13 : 28))
@@ -1309,9 +1480,16 @@ function move(dt) {
       else if (!s.riding && passable(s, p.x, s.y)) s.x = p.x
       else if (!s.riding && passable(s, s.x, p.y)) s.y = p.y
       else {
-        if (s.riding && Math.abs(s.velocity) >= 1.1 && valid('city', p.x, p.y)) {
+        if (
+          s.scene === 'city' &&
+          !s.chase &&
+          s.riding &&
+          Math.abs(s.velocity) >= 1.1 &&
+          valid('city', p.x, p.y)
+        ) {
           const victim = struckWalker(p.x, p.y, heading)
           if (victim) {
+            s.crossing = null
             crash(s, victim, roadAt(victim.x, victim.y, heading))
             syncCase()
             return
@@ -1357,6 +1535,15 @@ function loop(time) {
   if (!panel) {
     elapsed += dt
     updateShift(realDt)
+    if (s.incident?.phase === 'cell') {
+      walkCell(
+        s.incident,
+        stick.x + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'),
+        stick.y + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp'),
+        cameraBearing,
+        dt / 1000,
+      )
+    }
     if (anim) {
       anim.progress += dt / anim.duration
       if (anim.progress >= 1) {
@@ -1372,11 +1559,26 @@ function loop(time) {
         notify(weatherLabel())
         refresh()
       }
-      if (s.stage === 'wait') {
+      if (!s.chase && s.stage === 'wait') {
         if (Date.now() >= s.readyAt) newOrder()
         else if (elapsed - lastRefresh > 160) refresh()
       }
+      if (!panel && s.crossing) {
+        const p = s.crossing
+        const offset = clamp((distance(s, p.center) - 5) * 0.15, 0, 1.65)
+        Object.assign(p, ahead(p.center, p.a, -offset))
+        p.moving = offset > 0.02 && offset < 1.65
+        if (!nearby.includes(p)) nearby.push(p)
+      }
       if (!panel) move(dt / 1000)
+      if (!panel && s.chase) {
+        const result = pursue(s, dt / 1000)
+        if (result) {
+          finishChase(s, result)
+          syncCase()
+        } else if (elapsed - lastRefresh < dt) refresh()
+      }
+      if (!panel && s.site && !s.incident) site.update(dt)
     }
   }
   engineSound(!panel && s.riding && s.moving && !document.hidden, s.bike)
@@ -1385,10 +1587,11 @@ function loop(time) {
     const text = Math.round(Math.abs(s.velocity) * 3.6) + ' km/sa'
     if ($('km').textContent !== text) $('km').textContent = text
   }
-  draw($('world'), s, company(), s.incident ? [] : points, elapsed, anim)
+  draw($('world'), s, company(), s.incident ? [] : points, elapsed, anim, auto)
 }
 document.fonts.ready.then(() => requestAnimationFrame(loop))
 
 if (new URLSearchParams(location.search).get('cadde') === '7') start(true)
-else if (new URLSearchParams(location.search).get('senaryo') === 'kaza') start(false, true)
+else if (new URLSearchParams(location.search).get('senaryo') === 'kaza') start(false, 'crash')
+else if (new URLSearchParams(location.search).get('senaryo') === 'site') start(false, 'site')
 else if (new URLSearchParams(location.search).get('gece') === '1') start(false, false, true)

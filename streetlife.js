@@ -1,9 +1,9 @@
-import { litSurface } from './night.js?v=11'
+import { litSurface } from './night.js?v=12'
 import * as T from './three/three.module.min.js'
-import { Batch } from './geometry.js?v=9'
-import { fences, islands, paving, kerb } from './surfaces.js?v=9'
-import { wires } from './world.js?v=11'
-import { frame } from './streets.js?v=11'
+import { Batch } from './geometry.js?v=12'
+import { fences, islands, paving, kerb } from './surfaces.js?v=12'
+import { wires } from './world.js?v=12'
+import { frame } from './streets.js?v=12'
 
 // The backing wall closes the full gap. Caps and metal rails follow the slope.
 function fence(batch, [x, z, u, v]) {

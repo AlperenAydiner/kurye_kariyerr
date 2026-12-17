@@ -2,9 +2,14 @@ import { day } from './shift.js?v=10'
 export { day } from './shift.js?v=10'
 // All outcomes are rolled once on contact. Saved cases contain data only.
 export const sentence = 300000
+export const shortSentence = 45000
+export function groupHearing(s) {
+  s.serial = (s.serial || 0) + 1
+  s.incident = { id: s.serial, phase: 'court', kind: 'group', ms: 0, guilty: true }
+}
 export const durations = { impact: 1400, police: 4700, rescue: 7900 }
 export const streetPhase = (phase) =>
-  ['impact', 'police', 'report', 'rescue', 'dispatch'].includes(phase)
+  ['impact', 'call', 'police', 'report', 'rescue', 'dispatch'].includes(phase)
 export function injuryLevel(speed) {
   return speed < 20 ? 'Hafif' : speed < 40 ? 'Orta' : speed < 70 ? 'Ağır' : 'Kritik'
 }
@@ -23,7 +28,7 @@ export function crash(s, victim, road, random = Math.random) {
     speed,
     injury,
     severe,
-    guilty,
+    guilty: s.rehearsal ? true : guilty,
     limb: complication ? (random() < 0.5 ? 'arm' : 'leg') : null,
     due: (s.dutyTime || 0) + delay * day,
     delay,
@@ -54,6 +59,9 @@ export function advanceCase(s, now) {
   c.ms = 0
   switch (c.phase) {
     case 'impact':
+      c.phase = 'call'
+      break
+    case 'call':
       c.phase = 'police'
       break
     case 'police':
@@ -75,12 +83,15 @@ export function advanceCase(s, now) {
       }
       break
     case 'court':
+      c.phase = c.defense === 'record' ? 'evidence' : 'verdict'
+      break
+    case 'evidence':
       c.phase = 'verdict'
       break
     case 'verdict':
       if (c.guilty) {
         c.phase = 'cell'
-        c.until = now + sentence
+        c.until = now + (c.kind === 'group' || s.rehearsal ? shortSentence : sentence)
       } else s.incident = null
       break
     case 'cell':
@@ -104,26 +115,34 @@ export function caseText(s) {
     level + ' yaralanma.' + (c.limb ? (c.limb === 'arm' ? ' Kol kaybı.' : ' Bacak kaybı.') : '')
   switch (c.phase) {
     case 'impact':
+      return ['Yaya kazası', c.speed + ' km/sa · ' + level + ' yaralanma. Motor durdu.']
+    case 'call':
       return [
-        'Yaya kazası',
-        c.speed + ' km/sa · ' + level + ' yaralanma. Çevredekiler 112’yi arıyor.',
+        'Yaralıya yardım et',
+        c.street + ' · ' + injury + ' Konumunu acil servise bildir.',
+        '112’yi ara',
       ]
     case 'police':
       return ['Trafik polisi yolda', 'Ekipler olay yerini güvene alıyor.']
     case 'report':
       return [
         'Kaza tutanağı',
-        c.street +
-          ' · ' +
-          c.speed +
-          ' km/sa\n' +
-          injury +
-          ' Polis, ifadeni ve tanık bilgilerini kayda aldı.',
-        'Tutanağı imzala',
+        c.street + ' · ' + c.speed + ' km/sa\n' + injury + ' Polis ifaden için bekliyor.',
+        'İfade ver ve tutanağı imzala',
+        'Polisten kaç',
       ]
     case 'rescue':
       return ['112 Acil Sağlık', 'Sağlık ekibi yaralıyı hastaneye götürüyor.']
     case 'dispatch':
+      if (c.fled)
+        return [
+          { caught: 'Yakalandın', escaped: 'Takibi atlattın', surrender: 'Teslim oldun' }[
+            c.outcome
+          ],
+          'Sağlık ekibi yaralıyı aldı. Plakan kayıtta. Olay yerinden ayrılman dosyana eklendi.' +
+            (s.rehearsal ? '' : ' Duruşma ' + c.delay + ' gün sonra.'),
+          s.rehearsal ? 'Duruşmaya geç' : 'Sokağa dön',
+        ]
       return [
         'Duruşma bildirimi',
         'Yaralı hastaneye ulaştı. Duruşma ' +
@@ -136,29 +155,50 @@ export function caseText(s) {
       ]
     case 'court':
       return [
-        'Duruşma başladı',
-        c.street +
-          ' · ' +
-          c.speed +
-          ' km/sa\nHâkim, olayın üzerinden ' +
-          c.delay +
-          ' gün geçtiğini belirtti. Tutanak, ifadeler ve hastane raporu okundu.',
-        'Kararı dinle',
+        c.kind === 'group' ? 'Toplu duruşma' : 'Duruşma başladı',
+        c.kind === 'group'
+          ? (c.won ? 'Güvenlik geri çekildi. ' : 'Güvenlik sizi durdurdu. ') +
+            'Üç kurye birlikte yargılanıyorsunuz. Hâkim, güvenlik kamerası kaydını izledi. Son sözün ne?'
+          : c.street +
+            ' · ' +
+            c.speed +
+            ' km/sa · ' +
+            level +
+            ' yaralanma. ' +
+            (c.fled ? 'Polisten kaçtığın kayda geçti. ' : '') +
+            'Hâkim savunmanı soruyor.',
+        'Sorumluluğu kabul et',
+        'Kamera kaydını incelet',
       ]
-    case 'verdict':
+    case 'evidence':
+      return [
+        'Kamera kaydı',
+        c.kind === 'group'
+          ? 'Girişteki görüntüler kavgaya üç kuryenin katıldığını doğruluyor.'
+          : c.speed +
+            ' km/sa hızla çarpışma kaydedildi. ' +
+            (c.fled ? 'Polis takibi de kayıtlarda.' : '112 çağrın tutanağa eklendi.'),
+        'Savunmayı tamamla',
+      ]
+    case 'verdict': {
+      const group = c.kind === 'group'
+      const statement =
+        c.defense === 'record' ? 'Görüntüler incelendi. ' : 'İfaden tutanağa geçti. '
       return c.guilty
         ? [
-            'Mahkûmiyet',
-            'Mahkeme kazada seni kusurlu buldu. Beş dakika cezaevinde kalacaksın.',
+            group ? 'Üç kurye mahkûm edildi' : 'Mahkûmiyet',
+            statement +
+              (group
+                ? 'Güvenliğe saldırı nedeniyle her biriniz 45 saniye hapis cezası aldınız.'
+                : s.rehearsal
+                  ? 'Denemede ceza 45 saniye.'
+                  : 'Beş dakika cezaevinde kalacaksın.'),
             'Cezayı başlat',
           ]
-        : [
-            'Beraat',
-            'Mahkeme kusurun kanıtlanamadığına karar verdi. Ceza almadan işine dönebilirsin.',
-            'Sokağa dön',
-          ]
+        : ['Beraat', statement + 'Kusurun kanıtlanamadı. İşine dönebilirsin.', 'Sokağa dön']
+    }
     case 'cell':
-      return ['Cezaevi · B-12', 'Etrafına bakmak için sürükle. Tahliyeye kalan süre']
+      return ['Cezaevi · B-12', 'Çubukla dolaş, ekranı sürükleyerek bak. Tahliyeye kalan süre']
     case 'release':
       return [
         'Tahliye',

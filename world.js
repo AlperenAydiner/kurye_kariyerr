@@ -1,8 +1,9 @@
-import { roadAt, signs } from './rules.js?v=9'
-import { blockedGap, islands, raised } from './surfaces.js?v=9'
+import { grounds, gardenRoute } from './estate.js?v=12'
+import { roadAt, signs } from './rules.js?v=12'
+import { blockedGap, islands, raised } from './surfaces.js?v=12'
 import { park, parkedAt } from './contacts.js?v=9'
-import { tour, avenuePoint } from './boulevard.js?v=9'
-import { config, starts } from './settings.js?v=9'
+import { tour, avenuePoint } from './boulevard.js?v=12'
+import { config, starts } from './settings.js?v=12'
 import land from './relief.js?v=4'
 import data from './ankara.js?v=3'
 
@@ -287,6 +288,7 @@ if (config.traffic)
   }
 const circles = islands.map((ring) => ({ ring, x: ring[0][0], y: ring[0][1] }))
 export function valid(scene, x, y) {
+  if (scene === 'estate') return grounds(x, y)
   if (scene === 'city')
     return (
       data.boundary.some((b) => inside(x, y, b, 100)) &&
@@ -477,6 +479,7 @@ function lanePath(path) {
   return lane
 }
 export function route(start, end, scene, riding) {
+  if (scene === 'estate') return gardenRoute(start, end)
   let path =
     scene === 'city' && (riding || distance(start, end) > 45)
       ? roadRoute(start, end, !riding)

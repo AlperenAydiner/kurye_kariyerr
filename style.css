@@ -1399,3 +1399,144 @@ small {
     margin-top: 10px;
   }
 }
+
+.trials {
+  display: flex;
+  gap: 8px;
+  width: max(100%, 310px);
+}
+.trials button {
+  flex: 1;
+  text-align: left;
+  background: #09192de8;
+  color: #fff;
+  border: 1px solid #ffffff4a;
+  border-radius: 16px;
+  font-size: 15px;
+  gap: 8px;
+  padding: 10px 5px;
+  min-height: 52px;
+}
+.trials small {
+  display: block;
+  font-size: 11px;
+  color: #b7cde1;
+  margin-top: 2px;
+}
+.trials i {
+  color: var(--accent);
+  font-size: 20px;
+}
+.trials button:active {
+  border-color: var(--accent);
+}
+@media (orientation: landscape) {
+  .start {
+    width: clamp(292px, 25vw, 370px);
+  }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  #home {
+    --title-size: min(9vw, 13vh);
+  }
+  .start {
+    margin-top: 4vh;
+    gap: 5px;
+  }
+  .trials {
+    width: 100%;
+  }
+  .trials button {
+    padding: 6px 3px;
+    min-height: 45px;
+  }
+  .help {
+    min-height: 33px;
+  }
+}
+@media (max-width: 360px) {
+  .trials {
+    width: min(94vw, 306px);
+  }
+  .trials button {
+    font-size: 14px;
+  }
+}
+#caseAlt {
+  pointer-events: auto;
+  width: 100%;
+  background: #263752;
+  color: white;
+  min-height: 42px;
+  margin-top: 8px;
+  border-radius: 10px;
+}
+#combat {
+  position: absolute;
+  bottom: var(--bottom);
+  right: var(--right);
+  display: flex;
+  gap: 8px;
+}
+#combat button {
+  border-radius: 50%;
+  width: clamp(60px, 16vmin, 88px);
+  aspect-ratio: 1;
+  color: white;
+  background: #164472;
+  border: 2px solid #fff9;
+  font: 22px Race;
+  box-shadow: 0 4px 0 #142136;
+}
+#combat #strike {
+  background: #d84221;
+}
+#combat button:active {
+  transform: translateY(4px);
+}
+#combat button.warn {
+  background: #f39922;
+}
+#game.cell #stick {
+  display: block;
+  width: clamp(85px, 22vmin, 125px);
+}
+#game.cell #caseHud {
+  bottom: auto;
+  top: var(--top);
+  left: auto;
+  right: var(--right);
+  transform: none;
+  width: min(300px, calc(100% - 90px));
+  padding: 12px;
+}
+#game.cell #caseTitle {
+  font-size: 22px;
+}
+#game.cell #countdown {
+  font-size: 34px;
+}
+#game.chasing #ride,
+#game.chasing .hud button:not(:first-child) {
+  display: none;
+}
+.floorKeys {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  margin-top: 14px;
+}
+.floorKeys button {
+  min-height: 42px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: white;
+  font: 21px Race;
+}
+.floorKeys button:active {
+  background: #e86622;
+}
+#speed.estate #limit,
+#speed.estate #trafficHint {
+  display: none;
+}

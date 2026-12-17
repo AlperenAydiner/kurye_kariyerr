@@ -1,8 +1,10 @@
-import { valid, point, ahead, bearing, distance } from './world.js?v=11'
+import { gatePass } from './estate.js?v=12'
+import { valid, point, ahead, bearing, distance } from './world.js?v=12'
 import { parkedAt, contact, bikeHit } from './contacts.js?v=9'
 
 const occupied = (x, y, r) => parkedAt(x, y, r) || contact(x, y, r)
 export function passable(s, x, y, h = s.heading) {
+  if (s.scene === 'estate') return gatePass(s, x, y)
   if (!valid(s.scene, x, y)) return false
   if (s.scene !== 'city') return true
   if (s.riding) return !bikeHit(occupied, x, y, h)

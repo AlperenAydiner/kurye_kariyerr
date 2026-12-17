@@ -1,5 +1,5 @@
 import * as T from './three/three.module.min.js'
-import { config } from './settings.js?v=9'
+import { config } from './settings.js?v=12'
 
 const coats = [0x35485c, 0x843931, 0x2e6055, 0xc1a785, 0xf4e2d0, 0xc68f23, 0x182235, 0x753449]
 const hair = [0x241b19, 0x583629, 0x392824, 0x241d1b, 0x726453, 0xa58253]

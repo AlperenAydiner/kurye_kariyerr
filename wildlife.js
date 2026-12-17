@@ -1,8 +1,8 @@
 import * as T from './three/three.module.min.js'
-import { scenery, obstructed, streetObstacle, point, distance, ahead } from './world.js?v=11'
-import { height } from './terrain.js?v=9'
-import { floorHeight, raised } from './surfaces.js?v=9'
-import { config } from './settings.js?v=9'
+import { scenery, obstructed, streetObstacle, point, distance, ahead } from './world.js?v=12'
+import { height } from './terrain.js?v=12'
+import { floorHeight, raised } from './surfaces.js?v=12'
+import { config } from './settings.js?v=12'
 import { contact } from './contacts.js?v=9'
 
 const rand = (n) => Math.abs(Math.sin(n * 71.153) * 19373) % 1

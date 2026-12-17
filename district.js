@@ -1,7 +1,7 @@
 import * as T from './three/three.module.min.js'
-import { Batch, mesh, group, texture } from './geometry.js?v=9'
-import { height, bend } from './terrain.js?v=9'
-import { config } from './settings.js?v=9'
+import { Batch, mesh, group, texture } from './geometry.js?v=12'
+import { height, bend } from './terrain.js?v=12'
+import { config } from './settings.js?v=12'
 import data from './ankara.js?v=3'
 import land from './relief.js?v=4'
 

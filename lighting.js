@@ -1,7 +1,7 @@
-import { illuminate, darkness } from './night.js?v=11'
+import { illuminate, darkness } from './night.js?v=12'
 import * as T from './three/three.module.min.js'
-import { texture, Batch, group } from './geometry.js?v=9'
-import { config } from './settings.js?v=9'
+import { texture, Batch, group } from './geometry.js?v=12'
+import { config } from './settings.js?v=12'
 
 const hash = (n) => Math.abs(Math.sin(n * 31.7) * 14712.7) % 1
 export const quality = [

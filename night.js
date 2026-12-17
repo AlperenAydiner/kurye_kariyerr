@@ -1,8 +1,8 @@
-import { config } from './settings.js?v=9'
+import { config } from './settings.js?v=12'
 import * as T from './three/three.module.min.js'
-import { scenery } from './world.js?v=11'
-import { height, grade } from './terrain.js?v=9'
-import { texture } from './geometry.js?v=9'
+import { scenery } from './world.js?v=12'
+import { height, grade } from './terrain.js?v=12'
+import { texture } from './geometry.js?v=12'
 
 // Keep the cost independent of the number of street lamps. Bake lamp intensity and
 // terrain height into a two-channel street map and render just the bulbs as points.

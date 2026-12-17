@@ -1,10 +1,10 @@
-import { residence } from './duty.js?v=11'
+import { residence, estateEntrance } from './duty.js?v=12'
 import { sunlight } from './shift.js?v=10'
-import { islands, fences } from './surfaces.js?v=9'
+import { islands, fences } from './surfaces.js?v=12'
 import land from './relief.js?v=4'
-import { config } from './settings.js?v=9'
+import { config } from './settings.js?v=12'
 import data from './ankara.js?v=3'
-import { distance, clamp, inside } from './world.js?v=11'
+import { distance, clamp, inside } from './world.js?v=12'
 const base = document.createElement('canvas')
 base.width = 2048
 base.height = 2450
@@ -151,6 +151,7 @@ export function map(canvas, s, points, full = false) {
     }
     if (s.stage !== 'free')
       label('Evim', residence.x, residence.y - 25 / k, 28, 'residence', '#116455')
+    label('Vadi Park', estateEntrance.x, estateEntrance.y, 27, 'estate', '#874206')
     if (config.landmark) label('Anıtkabir', 1540, 40, 30)
     if (focus.scale >= 8) {
       for (const [x, y, no] of data.numbers) label(no, x, y, 30, x + ',' + y, '#0b4483')
@@ -194,6 +195,8 @@ export function map(canvas, s, points, full = false) {
     c.fill()
     c.stroke()
   }
+  if (s.chase) dot(s.chase.patrol.x, s.chase.patrol.y, 15, '#ed2946')
+  if (s.crossing) dot(s.crossing.x, s.crossing.y, 10, '#ffbe13')
   if (points.length) {
     c.lineJoin = c.lineCap = 'round'
     c.beginPath()

@@ -19,6 +19,10 @@ import { $, go, notify, tone } from './ui.js?v=4'
 
 const meet = { x: 0, y: 6 }
 const desk = { x: 1.42, y: 2.48 }
+const callDelay = 4000
+const fallTime = 1000
+const retreatDelay = 5000
+const seconds = (ms) => Math.max(1, Math.ceil(ms / 1000))
 const start = { x: 0, y: 19 }
 export function siteJob(s) {
   const site = s.site
@@ -53,12 +57,19 @@ export function siteJob(s) {
     case 'confront':
       return [desk, 'Güvenliğe dön', crew.length + ' kurye yanında', 'Yüzleş']
     case 'injured':
-      return [null, 'Güvenlik yerde', 'Kolunu ve bacağını oynatamıyor.', '112’yi ara']
+      return [
+        null,
+        'Güvenlik yerde',
+        site.helpCalled
+          ? '112 arandı · Duruşma başlıyor'
+          : 'Eren ' + seconds(callDelay - (site.since || 0)) + ' sn içinde 112’yi arayacak.',
+        site.helpCalled ? '112 arandı' : '112’yi ara',
+      ]
     case 'fight': {
       const f = site.fight
       const hint =
         distance(s, guard) > 2.15
-          ? 'Yaklaş'
+          ? 'Yaklaş veya çekil · ' + seconds(retreatDelay - (f.away || 0)) + ' sn'
           : f.next - f.time < 540
             ? 'Kendini koru!'
             : f.time - f.hit < 420
@@ -150,6 +161,15 @@ export function sitePlay({
         animate('lift', () => change('door', 'floor', exit))
       }
   }
+  function hearing(s) {
+    if (s.stage !== 'injured' || s.incident) return
+    s.site.resolved = true
+    groupHearing(s)
+    s.incident.won = s.site.won
+    // Keep the return route dormant until release. A court isn't a walking objective.
+    s.stage = 'exitSite'
+    trial()
+  }
   function interact() {
     const s = state()
     switch (s.stage) {
@@ -206,16 +226,9 @@ export function sitePlay({
         )
         break
       case 'injured':
-        if (s.site.since < 1000) {
-          s.site.helpCalled = true
-          notify('112 aranıyor…', 800)
-          return true
-        }
-        s.site.resolved = true
-        groupHearing(s)
-        s.incident.won = s.site.won
-        change('exitSite')
-        trial()
+        s.site.helpCalled = true
+        if (s.site.since >= fallTime) hearing(s)
+        else refresh()
         break
       case 'fight':
         punch()
@@ -225,18 +238,24 @@ export function sitePlay({
     }
     return true
   }
-  function update(dt) {
+  function update(realDt) {
     const s = state(),
       site = s.site
-    site.since = (site.since || 0) + dt
+    site.since = (site.since || 0) + realDt
     if (site.called && site.arrival < arrivalMs) {
-      site.arrival = Math.min(arrivalMs, site.arrival + dt)
+      site.arrival = Math.min(arrivalMs, site.arrival + realDt)
       if (s.stage === 'meet') refresh()
     }
-    if (s.stage === 'injured' && site.helpCalled && site.since >= 1000) return interact()
+    if (s.stage === 'injured') {
+      if (site.since >= (site.helpCalled ? fallTime : callDelay)) hearing(s)
+      else refresh()
+      return
+    }
     if (s.stage !== 'fight') return
     const f = site.fight
-    if (spar(f, dt, distance(s, guard))) {
+    const range = distance(s, guard)
+    f.away = range > 2.15 ? (f.away || 0) + realDt : 0
+    if (spar(f, Math.min(realDt, 250), range) || f.away >= retreatDelay) {
       site.won = f.guard <= 0
       delete site.fight
       release()
@@ -287,6 +306,8 @@ export function sitePlay({
       close()
       release()
       s.site.fight = newFight()
+      // The interaction radius extends past melee range on the street side.
+      if (distance(s, guard) > 2.15) Object.assign(s, desk)
       s.heading = bearing(s, guard)
       s.pan = 0
       change('fight')

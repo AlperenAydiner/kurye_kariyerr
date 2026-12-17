@@ -4,7 +4,7 @@ import { walkers } from './walkers.js?v=12'
 import { nightLights, darkness } from './night.js?v=13'
 import { sunlight } from './shift.js?v=10'
 import { justice } from './justice.js?v=13'
-import { garden } from './garden.js?v=13'
+import { garden } from './garden.js?v=14'
 import { response, vehicle } from './response.js?v=13'
 import { streetPhase } from './incidents.js?v=13'
 import { floorHeight } from './surfaces.js?v=12'
@@ -99,8 +99,8 @@ function setup(canvas) {
   reflect(scene)
   const sky = environment(scene)
   const lamps = nightLights(scene, canvas)
-  const world = cityScene(scene),
-    rooms = interiors(scene)
+  let world
+  const rooms = interiors(scene)
   const navigate = navigation(scene)
   const rider = person(scene, 0xff5c19, 'ride'),
     walker = person(scene, 0xff5c19, 'walk')
@@ -350,7 +350,9 @@ function setup(canvas) {
       }
     }
     darkness.value = city ? solar.night : 0
-    world.city.visible = city
+    // A direct estate trial can reach court and the ward without building the city.
+    if (city) world ??= cityScene(scene)
+    if (world) world.city.visible = city
     if (city) world.update(s, time)
     rooms(s, anim)
     const parked = s.riding ? s : site ? s.site.park : s.park

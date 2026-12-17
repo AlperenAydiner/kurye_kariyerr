@@ -1,4 +1,4 @@
-import { sitePlay, siteJob } from './siteplay.js?v=13'
+import { sitePlay, siteJob } from './siteplay.js?v=14'
 import { estateName, estateOrder, blockName, inEstate } from './estate.js?v=13'
 import { beginChase, finishChase, pursue, walkCell } from './pursuit.js?v=13'
 import {
@@ -73,7 +73,7 @@ import {
   nearest,
   route,
 } from './world.js?v=13'
-import { draw, cameras, turn, cameraBearing } from './art.js?v=13'
+import { draw, cameras, turn, cameraBearing } from './art.js?v=14'
 import { map, atlasControls } from './map.js?v=13'
 
 const companies = [
@@ -634,8 +634,19 @@ const site = sitePlay({
 })
 $('siteTrial').onclick = () => start(false, 'site')
 $('crashTrial').onclick = () => start(false, 'crash')
-$('strike').onclick = site.punch
-$('guardBlock').onclick = site.cover
+// A second finger can press a fight button while the first is steering.
+for (const [id, act] of [
+  ['strike', site.punch],
+  ['guardBlock', site.cover],
+]) {
+  const button = $(id)
+  button.onpointerdown = (e) => {
+    if (e.pointerType === 'touch') act()
+  }
+  button.onclick = (e) => {
+    if (e.pointerType !== 'touch') act()
+  }
+}
 const actions = {
   ...site.actions,
   retry: resetTrial,
@@ -1580,7 +1591,7 @@ function loop(time) {
           syncCase()
         } else if (elapsed - lastRefresh < dt) refresh()
       }
-      if (!panel && s.site && !s.incident) site.update(dt)
+      if (!panel && s.site && !s.incident) site.update(realDt)
     }
   }
   engineSound(!panel && s.riding && s.moving && !document.hidden, s.bike)

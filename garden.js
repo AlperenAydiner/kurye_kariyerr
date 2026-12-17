@@ -1,4 +1,4 @@
-import { gateCrowd } from './brawl.js?v=13'
+import { gateCrowd } from './brawl.js?v=14'
 import * as T from './three/three.module.min.js'
 import { group, box, sign, Batch } from './geometry.js?v=12'
 import { person } from './models.js?v=13'

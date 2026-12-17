@@ -152,7 +152,7 @@ export function gateCrowd(root, officer, shadow) {
       ][n]
     }
     if (stage === 'injured')
-      return ms < 2000 ? guardLine('Ah! Kolum! Bacağım!') : friend(1, 'Yeter! 112’yi ara!')
+      return ms < 2000 ? guardLine('Ah! Kolum! Bacağım!') : friend(1, 'Ben 112’yi arıyorum!')
   }
   return { animate, speaker }
 }

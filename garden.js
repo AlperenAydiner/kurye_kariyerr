@@ -1,7 +1,8 @@
+import { gateCrowd } from './brawl.js?v=13'
 import * as T from './three/three.module.min.js'
 import { group, box, sign, Batch } from './geometry.js?v=12'
-import { person } from './models.js?v=12'
-import { blocks, guard, slot } from './estate.js?v=12'
+import { person } from './models.js?v=13'
+import { blocks, guard, slot } from './estate.js?v=13'
 
 export function garden(scene) {
   const root = group(scene),
@@ -157,43 +158,13 @@ export function garden(scene) {
   box(officer.head, navy, 0, 0.115, -0.169, 0.31, 0.03, 0.23)
   for (const k of [-1, 1]) box(officer.torso, 0xe5db44, k * 0.164, 0.36, -0.125, 0.064, 0.4, 0.057)
   sign(officer.torso, 'ÖZEL GÜVENLİK', 0, 0.23, -0.185, 0.41, 0.089)
-  const friends = [0xff5429, 0x673dcc].map((color) => person(root, color, 'walk'))
-  for (const m of friends) shadow(m.root)
+  const crowd = gateCrowd(root, officer, shadow)
   function update(s, walker, time) {
     selfShadow.visible = !s.riding
     selfShadow.position.set(s.x, 0.015, s.y)
-    const site = s.site,
-      f = site.fight
-    boom.rotation.z = site.allowed ? 1.48 : 0
-    officer.root.rotation.y = Math.atan2(guard.x - s.x, guard.y - s.y)
-    officer.stride(time, false)
-    officer.torso.rotation.x = 0
-    if (f) {
-      const recoil = Math.max(0, 1 - (f.time - f.punch) / 340)
-      const raised = f.time - f.cover < 620
-      officer.torso.rotation.x = 0.43 * recoil
-      officer.limbs[0].arm.rotation.x =
-        f.next - f.time < 540 ? 0.87 : f.time - f.hit < 330 ? 1.64 : 0
-      walker.root.rotation.y = Math.atan2(s.x - guard.x, s.y - guard.y)
-      for (const arm of walker.limbs)
-        arm.arm.rotation.x = raised
-          ? 2.42
-          : arm.side === (f.guard % 2 ? 1 : -1)
-            ? 1.73 * recoil
-            : 0.38
-    }
-    for (const [i, m] of friends.entries()) {
-      m.root.visible = !!site.called
-      if (!m.root.visible) continue
-      const progress = Math.min(1, site.arrival / 3000),
-        k = i ? 1 : -1
-      const x = guard.x + k * (1.17 + 2.1 * (1 - progress)),
-        y = guard.y + 0.65 + (1 - progress) * 14
-      m.root.position.set(x, 0, y)
-      m.root.rotation.y = Math.atan2(x - guard.x, y - guard.y)
-      m.stride(time, progress < 1)
-      if (f) m.limbs[i].arm.rotation.x = 0.85 + 0.82 * Math.sin(0.011 * time + i * 3)
-    }
+    boom.rotation.z = s.site.allowed ? 1.48 : 0
+    crowd.animate(s, walker, time)
+    return crowd.speaker(s, walker)
   }
   return { root, update }
 }

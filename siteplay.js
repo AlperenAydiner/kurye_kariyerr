@@ -1,3 +1,4 @@
+import { crew, arrived, arrivalMs, count } from './crew.js?v=13'
 import {
   blocks,
   blockName,
@@ -11,9 +12,9 @@ import {
   strike,
   blockHit,
   spar,
-} from './estate.js?v=12'
-import { point, distance, bearing, exit } from './world.js?v=12'
-import { groupHearing } from './incidents.js?v=12'
+} from './estate.js?v=13'
+import { point, distance, bearing, exit } from './world.js?v=13'
+import { groupHearing } from './incidents.js?v=13'
 import { $, go, notify, tone } from './ui.js?v=4'
 
 const meet = { x: 0, y: 6 }
@@ -46,11 +47,13 @@ export function siteJob(s) {
       return [
         meet,
         'Kuryeler yolda',
-        'Girişte buluş · ' + Math.min(2, Math.floor(site.arrival / 1500)) + '/2',
+        'Girişte buluş · ' + arrived(site.arrival) + '/' + crew.length,
         'Arkadaşlarınla konuş',
       ]
     case 'confront':
-      return [desk, 'Güvenliğe dön', 'İki kurye yanında', 'Yüzleş']
+      return [desk, 'Güvenliğe dön', crew.length + ' kurye yanında', 'Yüzleş']
+    case 'injured':
+      return [null, 'Güvenlik yerde', 'Kolunu ve bacağını oynatamıyor.', '112’yi ara']
     case 'fight': {
       const f = site.fight
       const hint =
@@ -110,7 +113,7 @@ export function sitePlay({
     open(
       'phone',
       'KURYE GRUBU',
-      `<h3>−500 ₺ kesildi</h3><p>Deniz ve Eren iki sokak ötede. Onları çağırabilir ya da konuyu kapatıp gidebilirsin.</p>
+      `<h3>−500 ₺ kesildi</h3><p>${crew.length} kurye yakınlarda. Onları çağırabilir ya da konuyu kapatıp gidebilirsin.</p>
    ${go('callFriends', 'ARKADAŞLARINI ÇAĞIR')}
    ${chip('goAway', 'Siteden ayrıl', 'bike')}`,
     )
@@ -185,12 +188,12 @@ export function sitePlay({
         phone()
         break
       case 'meet':
-        if (s.site.arrival < 3000) notify('Arkadaşların kapıya geliyor')
+        if (s.site.arrival < arrivalMs) notify('Arkadaşların kapıya geliyor')
         else
           open(
             'meet',
             'KURYE GRUBU',
-            `<h3>Deniz ve Eren geldi</h3><p>“Haksızlık etmiş ama kapıda kamera var. Gel, gidelim.”</p>
+            `<h3>${crew.length} kurye kapıda</h3><p>Deniz “Lan, beş yüz lira için hepimiz yanacağız. Şurada kamera var!”</p>
        ${go('faceGuard', 'GÜVENLİĞE DÖN')}${chip('goAway', 'Vazgeç ve ayrıl', 'bike')}`,
           )
         break
@@ -198,9 +201,21 @@ export function sitePlay({
         open(
           'confront',
           'GÜVENLİK',
-          `<h3>“Kuralı ben koymadım!”</h3><p>Güvenlik geri çekilmiyor. Kavgaya girerseniz üçünüz de yargılanacaksınız.</p>
+          `<h3>“Kuralı ben koymadım!”</h3><p>Güvenlik geri çekilmiyor. Kavgaya girerseniz ${count} kişi birlikte yargılanacaksınız.</p>
        ${go('brawl', 'KAVGAYA GİR')}${chip('goAway', 'Vazgeç ve ayrıl', 'bike')}`,
         )
+        break
+      case 'injured':
+        if (s.site.since < 1000) {
+          s.site.helpCalled = true
+          notify('112 aranıyor…', 800)
+          return true
+        }
+        s.site.resolved = true
+        groupHearing(s)
+        s.incident.won = s.site.won
+        change('exitSite')
+        trial()
         break
       case 'fight':
         punch()
@@ -213,19 +228,20 @@ export function sitePlay({
   function update(dt) {
     const s = state(),
       site = s.site
-    if (site.called && site.arrival < 3000) {
-      site.arrival += dt
+    site.since = (site.since || 0) + dt
+    if (site.called && site.arrival < arrivalMs) {
+      site.arrival = Math.min(arrivalMs, site.arrival + dt)
       if (s.stage === 'meet') refresh()
     }
+    if (s.stage === 'injured' && site.helpCalled && site.since >= 1000) return interact()
     if (s.stage !== 'fight') return
     const f = site.fight
     if (spar(f, dt, distance(s, guard))) {
-      const won = f.guard <= 0
+      site.won = f.guard <= 0
       delete site.fight
-      change('exitSite')
-      groupHearing(s)
-      s.incident.won = won
-      trial()
+      release()
+      change('injured')
+      tone(78, 0.22)
       return
     }
     $('guardBlock').classList.toggle('warn', f.next - f.time < 540)

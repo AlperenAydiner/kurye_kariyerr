@@ -1,5 +1,5 @@
-import { photo } from './streets.js?v=12'
-import { quality, skyline } from './lighting.js?v=12'
+import { photo } from './streets.js?v=13'
+import { quality, skyline } from './lighting.js?v=13'
 import * as T from './three/three.module.min.js'
 import { height } from './terrain.js?v=12'
 

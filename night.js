@@ -1,6 +1,6 @@
 import { config } from './settings.js?v=12'
 import * as T from './three/three.module.min.js'
-import { scenery } from './world.js?v=12'
+import { scenery } from './world.js?v=13'
 import { height, grade } from './terrain.js?v=12'
 import { texture } from './geometry.js?v=12'
 

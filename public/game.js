@@ -1,6 +1,6 @@
-import { sitePlay, siteJob } from './siteplay.js?v=12'
-import { estateName, estateOrder, blockName, inEstate } from './estate.js?v=12'
-import { beginChase, finishChase, pursue, walkCell } from './pursuit.js?v=12'
+import { sitePlay, siteJob } from './siteplay.js?v=13'
+import { estateName, estateOrder, blockName, inEstate } from './estate.js?v=13'
+import { beginChase, finishChase, pursue, walkCell } from './pursuit.js?v=13'
 import {
   initShift,
   gameDay,
@@ -23,11 +23,11 @@ import {
   sleepUntilMorning,
   routeLength,
   distanceText,
-} from './duty.js?v=12'
-import { dispatch } from './dispatch.js?v=12'
+} from './duty.js?v=13'
+import { dispatch } from './dispatch.js?v=13'
 import { roadAt, instruction, permitted } from './rules.js?v=12'
-import { passable, passAround } from './motion.js?v=12'
-import { crash, advanceCase, caseText, remaining, tickCases, durations } from './incidents.js?v=12'
+import { passable, passAround } from './motion.js?v=13'
+import { crash, advanceCase, caseText, remaining, tickCases, durations } from './incidents.js?v=13'
 import { nearby, struckWalker } from './contacts.js?v=9'
 import { tour } from './boulevard.js?v=12'
 import {
@@ -72,9 +72,9 @@ import {
   valid,
   nearest,
   route,
-} from './world.js?v=12'
-import { draw, cameras, turn, cameraBearing } from './art.js?v=12'
-import { map, atlasControls } from './map.js?v=12'
+} from './world.js?v=13'
+import { draw, cameras, turn, cameraBearing } from './art.js?v=13'
+import { map, atlasControls } from './map.js?v=13'
 
 const companies = [
   { name: 'Yemeksepeti', color: '#ec1854', tip: 20, tag: 'YS' },
@@ -921,6 +921,7 @@ function refresh() {
 }
 
 function change(stage, scene = s.scene, position = s) {
+  if (s.site && s.stage !== stage) s.site.since = 0
   s.stage = stage
   if (s.scene !== scene) nearby.length = 0
   s.scene = scene
@@ -1285,6 +1286,7 @@ function showCase() {
   const c = s.incident
   $('game').classList.toggle('incident', !!c)
   $('game').classList.toggle('cell', c?.phase === 'cell')
+  $('game').classList.toggle('groupCase', c?.kind === 'group')
   $('caseHud').hidden = !c
   if (c?.phase === 'cell') $('stick').hidden = false
   if (!c) return

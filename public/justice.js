@@ -1,6 +1,9 @@
+import { companyCast } from './cast.js?v=13'
+import { ward } from './ward.js?v=13'
+import { speak } from './speech.js?v=13'
 import * as T from './three/three.module.min.js'
 import { group, box, tube, ball, sign, texture } from './geometry.js?v=12'
-import { person } from './models.js?v=12'
+import { person } from './models.js?v=13'
 
 const dark = 0x1c2732,
   steel = 0x414e56,
@@ -89,11 +92,18 @@ function courtroom() {
     clerk.root.rotation.y = -k * 2.76
     bench(k * 2.21, 1.02, -1.2, 1.36)
   }
-  const defendants = [-1, 1].map((k) => {
-    const v = person(scene, k === 1 ? 0xe24236 : 0xff8c23)
-    v.root.position.set(k * 0.83, 0, 0.69)
-    return v.root
+  const defendants = companyCast(scene, false, true)
+  const rows = [4, 4, 3]
+  let n = 0
+  rows.forEach((size, index) => {
+    for (let i = 0; i < size; i++) {
+      const actor = defendants.actors[n++]
+      const x = (i - (size - 1) / 2) * 0.99 + (index === 1 ? 0.2 : 0)
+      actor.root.position.set(x, 0, 0.28 + index * 1.12)
+      actor.root.rotation.y = x * 0.14
+    }
   })
+  defendants.sync()
   return { scene, judge, defendants }
 }
 function prison() {
@@ -144,11 +154,20 @@ function prison() {
   return { scene, door }
 }
 export function justice() {
-  let court, cell, opened
-  return (renderer, camera, incident, time, yaw, pitch) => {
+  let court, cell, opened, shared
+  return (renderer, camera, incident, time, yaw, pitch, color) => {
     const { phase } = incident
     const portrait = camera.aspect < 1
+    const groupCase = incident.kind === 'group'
     if (phase === 'cell' || phase === 'release') {
+      if (groupCase) {
+        shared ??= ward()
+        const speech = shared.update(incident, camera, yaw, pitch, time)
+        speak(camera, speech)
+        renderer.render(shared.scene, camera)
+        return
+      }
+      speak(camera, null)
       cell ??= prison()
       camera.fov = portrait ? 89 : 68
       camera.position.set(
@@ -164,13 +183,30 @@ export function justice() {
       renderer.render(cell.scene, camera)
     } else {
       court ??= courtroom()
-      for (const defendant of court.defendants) defendant.visible = incident.kind === 'group'
+      speak(camera, null)
+      court.defendants.root.visible = groupCase
+      if (groupCase && court.color !== color) {
+        court.defendants.colorPlayer(color)
+        court.color = color
+      }
       court.judge.head.rotation.y = 0.12 * Math.sin(time * 0.002)
       const close = phase === 'verdict' && incident.kind !== 'group'
       camera.fov = portrait ? 65 : 43
       camera.position.set(0, 1.73, close ? (portrait ? 2.51 : 0.58) : portrait ? 4.25 : 2.24)
       camera.lookAt(portrait ? 0 : 1.17, portrait ? 1.42 : 1.52, -3.7)
       camera.updateProjectionMatrix()
+      if (groupCase) {
+        camera.position.set(0, 3.84, 5.34)
+        camera.lookAt(0, 1.32, 0.16)
+        camera.fov = portrait
+          ? Math.max(79, (2 * Math.atan(0.49 / camera.aspect) * 180) / Math.PI)
+          : 59
+        camera.updateProjectionMatrix()
+        const side = innerHeight <= 540 && !portrait
+        camera.projectionMatrix.elements[8] = side ? 0.38 : 0
+        camera.projectionMatrix.elements[9] = side ? 0 : -0.27
+        camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+      }
       renderer.render(court.scene, camera)
     }
   }

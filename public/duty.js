@@ -1,5 +1,5 @@
 import { day, gameDay, hour, rollover } from './shift.js?v=10'
-import { distance, homes, point } from './world.js?v=12'
+import { distance, homes, point } from './world.js?v=13'
 
 export const estateEntrance = homes.find(
   (h) => h.address.startsWith('Aşkabat') && h.number === '15',

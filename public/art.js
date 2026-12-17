@@ -1,20 +1,22 @@
+import { guard } from './estate.js?v=13'
+import { speak } from './speech.js?v=13'
 import { walkers } from './walkers.js?v=12'
-import { nightLights, darkness } from './night.js?v=12'
+import { nightLights, darkness } from './night.js?v=13'
 import { sunlight } from './shift.js?v=10'
-import { justice } from './justice.js?v=12'
-import { garden } from './garden.js?v=12'
-import { response, vehicle } from './response.js?v=12'
-import { streetPhase } from './incidents.js?v=12'
+import { justice } from './justice.js?v=13'
+import { garden } from './garden.js?v=13'
+import { response, vehicle } from './response.js?v=13'
+import { streetPhase } from './incidents.js?v=13'
 import { floorHeight } from './surfaces.js?v=12'
 import { config } from './settings.js?v=12'
-import { quality, reflect } from './lighting.js?v=12'
+import { quality, reflect } from './lighting.js?v=13'
 import { height, grade } from './terrain.js?v=12'
-import { environment } from './weather.js?v=12'
+import { environment } from './weather.js?v=13'
 import * as T from './three/three.module.min.js'
-import { cityScene } from './city.js?v=12'
-import { interiors } from './interiors.js?v=12'
-import { person, motorcycle, parcel } from './models.js?v=12'
-import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js?v=12'
+import { cityScene } from './city.js?v=13'
+import { interiors } from './interiors.js?v=13'
+import { person, motorcycle, parcel } from './models.js?v=13'
+import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js?v=13'
 import { mesh, group, texture } from './geometry.js?v=12'
 
 export const cameras = ['Takip', 'Geniş açı', 'Kask', 'Cadde']
@@ -210,15 +212,18 @@ function setup(canvas) {
     cameraBearing = heading + yaw
     camera.fov = portrait ? 63 : 53
     let eye, focus, tilt
-    if (s.stage === 'fight') {
-      // View the two opponents across the lane. Keep space for the thumb controls.
-      const center = point(s.x * 0.65 + 1.8 * 0.35, s.y * 0.65 + 1.1 * 0.35)
-      cameraBearing = 0.98 + yaw
-      eye = v(
-        ahead(center, cameraBearing, -(portrait ? 4.05 : 5.1)),
-        clamp(3.26 + pitch * 2, 1.1, 6),
-      )
-      focus = v(center, 1)
+    if (['fight', 'injured', 'meet', 'confront'].includes(s.stage)) {
+      const close = s.stage === 'fight' || s.stage === 'injured'
+      const fall =
+        s.stage === 'injured'
+          ? Math.sin((clamp((s.site.since || 0) / 1000, 0, 1) * Math.PI) / 2) ** 2
+          : 0
+      const weight = 0.48 - 0.35 * fall
+      const center = point(guard.x + (s.x - guard.x) * weight, guard.y + (s.y - guard.y) * weight)
+      cameraBearing = (close ? 0.61 + fall * 0.45 : 0.09) + yaw
+      const radius = (portrait ? 8.6 : 6.7) - fall * (portrait ? 4.4 : 3.6)
+      eye = v(ahead(center, cameraBearing, -radius), clamp(4.9 + pitch * 2 + fall * 2.3, 1.1, 8))
+      focus = v(center, close ? 1.04 - 0.57 * fall : 1.24)
     } else if (anim?.kind === 'lift') {
       eye = new T.Vector3(0, 1.6, portrait ? 5.6 : 5)
       focus = new T.Vector3(0, 1.6, 0)
@@ -312,13 +317,13 @@ function setup(canvas) {
     if (incident && !streetPhase(incident.phase)) {
       if (s.pan != null) {
         pitch = 0
-        yaw = incident.phase === 'cell' ? -0.31 : 0
+        yaw = incident.phase === 'cell' && incident.kind !== 'group' ? -0.31 : 0
         drag = null
         delete s.pan
       }
       pitch = clamp(pitch, -1.69, 1.43)
       cameraBearing = yaw
-      trial(renderer, camera, incident, time, yaw, pitch)
+      trial(renderer, camera, incident, time, yaw, pitch, company.color)
       return
     }
     const city = s.scene === 'city'
@@ -375,7 +380,7 @@ function setup(canvas) {
     walker.stride(time, s.moving, s.held)
     walker.helmet.visible = !s.site?.allowed
     walker.face.visible = !!s.site?.allowed
-    if (site) estate.update(s, walker, time)
+    const speech = site ? estate.update(s, walker, time) : null
     for (const model of [rider, walker]) model.jacket.color.set(company.color)
     pack.visible = Boolean(s.held || s.stage === 'pickup' || (anim && anim.kind !== 'lift'))
     if (pack.visible) {
@@ -405,6 +410,7 @@ function setup(canvas) {
     }
     sky(s, camera, time, solar)
     lamps(s, camera, base)
+    speak(camera, speech)
     renderer.render(scene, camera)
   }
 }

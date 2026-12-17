@@ -64,21 +64,32 @@ export function person(parent, color, mode = 'pedestrian') {
     const foot = riding ? [side * 0.088, -0.55, -0.126] : [0, -0.797, 0.024]
     link(leg, denim, [0, 0, 0], knee, 0.106)
     ball(leg, denim, ...knee, 0.108, 0.11, 0.108)
-    link(leg, denim, knee, foot, 0.086)
-    ball(leg, dark, foot[0], foot[1], foot[2] - 0.054, 0.103, 0.088, 0.171)
+    const shin = group(leg, ...knee)
+    const ankle = foot.map((v, i) => v - knee[i])
+    link(shin, denim, [0, 0, 0], ankle, 0.086)
+    ball(shin, dark, ankle[0], ankle[1], ankle[2] - 0.054, 0.103, 0.088, 0.171)
     const elbow = riding ? [side * 0.111, -0.225, -0.081] : [side * 0.064, -0.298, 0]
     const hand = riding ? [side * 0.11, -0.15, -0.407] : [side * 0.071, -0.564, -0.072]
     link(arm, jacket, [0, 0, 0], elbow, 0.086)
     ball(arm, jacket, 0, 0, 0, 0.091, 0.098, 0.1)
     ball(arm, dark, ...elbow, 0.083, 0.084, 0.086)
-    link(arm, courier ? dark : jacket, elbow, hand, 0.069)
-    ball(arm, courier ? dark : skin, ...hand, 0.076, 0.089, 0.081)
-    limbs.push({ leg, arm, side })
+    const forearm = group(arm, ...elbow)
+    const wrist = hand.map((v, i) => v - elbow[i])
+    link(forearm, courier ? dark : jacket, [0, 0, 0], wrist, 0.069)
+    ball(forearm, courier ? dark : skin, ...wrist, 0.076, 0.089, 0.081)
+    limbs.push({ leg, arm, shin, forearm, side })
   }
   function stride(t, moving, held = false) {
     const wave = moving ? Math.sin(t * 0.012) : 0
-    torso.position.y = 0.9 + Math.abs(wave) * 0.035
-    for (const { leg, arm, side } of limbs) {
+    torso.position.set(0, 0.9 + Math.abs(wave) * 0.035, 0)
+    torso.rotation.set(0, 0, 0)
+    head.rotation.set(0, 0, 0)
+    for (const { leg, arm, side, shin, forearm } of limbs) {
+      leg.position.set(side * 0.128, riding ? 0.85 : 0.89, 0)
+      leg.rotation.set(0, 0, 0)
+      arm.rotation.set(0, 0, 0)
+      shin.rotation.x = -Math.max(0, -side * wave) * 0.42
+      forearm.rotation.x = moving ? 0.28 : 0
       leg.rotation.x = side * wave * 0.5
       arm.rotation.x = held && side === 1 ? 0.75 : -side * wave * 0.41
     }

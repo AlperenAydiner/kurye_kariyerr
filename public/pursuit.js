@@ -1,4 +1,5 @@
-import { ahead, bearing, distance } from './world.js?v=12'
+import { wardClear, wardStart, pace } from './crew.js?v=13'
+import { ahead, bearing, distance } from './world.js?v=13'
 export function beginChase(s) {
   const c = s.incident
   if (c?.phase !== 'report' || !s.riding) return
@@ -40,6 +41,18 @@ export function finishChase(s, outcome) {
   s.incident = c
 }
 export function walkCell(c, dx, dy, yaw, dt) {
+  if (c.kind === 'group') {
+    c.wardMs = (c.wardMs || 0) + dt * 1000
+    c.x ??= wardStart.x
+    c.z ??= wardStart.z
+    pace(c, dt)
+    const len = (3.5 * dt) / Math.max(1, Math.hypot(dx, dy))
+    const x = c.x + len * (dx * Math.cos(yaw) - dy * Math.sin(yaw))
+    const z = c.z + len * (dx * Math.sin(yaw) + dy * Math.cos(yaw))
+    if (wardClear(x, c.z, c.pacing)) c.x = x
+    if (wardClear(c.x, z, c.pacing)) c.z = z
+    return
+  }
   const step = (2.1 * dt) / Math.max(1, Math.hypot(dx, dy))
   const x = (c.x ?? 0) + step * (dx * Math.cos(yaw) - dy * Math.sin(yaw))
   const z = (c.z ?? 1.6) + step * (dx * Math.sin(yaw) + dy * Math.cos(yaw))

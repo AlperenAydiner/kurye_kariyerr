@@ -1,6 +1,6 @@
 import { landmarks } from './frontage.js?v=9'
 import { config } from './settings.js?v=12'
-import { finish } from './lighting.js?v=12'
+import { finish } from './lighting.js?v=13'
 import * as T from './three/three.module.min.js'
 import { Batch, texture } from './geometry.js?v=12'
 import data from './ankara.js?v=3'

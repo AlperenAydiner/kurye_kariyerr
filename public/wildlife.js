@@ -1,5 +1,5 @@
 import * as T from './three/three.module.min.js'
-import { scenery, obstructed, streetObstacle, point, distance, ahead } from './world.js?v=12'
+import { scenery, obstructed, streetObstacle, point, distance, ahead } from './world.js?v=13'
 import { height } from './terrain.js?v=12'
 import { floorHeight, raised } from './surfaces.js?v=12'
 import { config } from './settings.js?v=12'

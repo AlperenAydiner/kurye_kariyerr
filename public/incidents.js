@@ -1,3 +1,4 @@
+import { count } from './crew.js?v=13'
 import { day } from './shift.js?v=10'
 export { day } from './shift.js?v=10'
 // All outcomes are rolled once on contact. Saved cases contain data only.
@@ -5,7 +6,14 @@ export const sentence = 300000
 export const shortSentence = 45000
 export function groupHearing(s) {
   s.serial = (s.serial || 0) + 1
-  s.incident = { id: s.serial, phase: 'court', kind: 'group', ms: 0, guilty: true }
+  s.incident = {
+    id: s.serial,
+    phase: 'court',
+    kind: 'group',
+    ms: 0,
+    guilty: true,
+    defendants: count,
+  }
 }
 export const durations = { impact: 1400, police: 4700, rescue: 7900 }
 export const streetPhase = (phase) =>
@@ -157,8 +165,8 @@ export function caseText(s) {
       return [
         c.kind === 'group' ? 'Toplu duruşma' : 'Duruşma başladı',
         c.kind === 'group'
-          ? (c.won ? 'Güvenlik geri çekildi. ' : 'Güvenlik sizi durdurdu. ') +
-            'Üç kurye birlikte yargılanıyorsunuz. Hâkim, güvenlik kamerası kaydını izledi. Son sözün ne?'
+          ? count +
+            ' kurye hâkim karşısında. Hastane raporuna göre güvenliğin kolu ve bacağı kırılmış. Son sözün ne?'
           : c.street +
             ' · ' +
             c.speed +
@@ -174,7 +182,11 @@ export function caseText(s) {
       return [
         'Kamera kaydı',
         c.kind === 'group'
-          ? 'Girişteki görüntüler kavgaya üç kuryenin katıldığını doğruluyor.'
+          ? (c.won
+              ? 'Güvenlik son darbeyle yere düşüyor. '
+              : 'Sen geri çekildikten sonra arbede sürüyor. ') +
+            count +
+            ' kurye de görüntülerde.'
           : c.speed +
             ' km/sa hızla çarpışma kaydedildi. ' +
             (c.fled ? 'Polis takibi de kayıtlarda.' : '112 çağrın tutanağa eklendi.'),
@@ -186,20 +198,24 @@ export function caseText(s) {
         c.defense === 'record' ? 'Görüntüler incelendi. ' : 'İfaden tutanağa geçti. '
       return c.guilty
         ? [
-            group ? 'Üç kurye mahkûm edildi' : 'Mahkûmiyet',
+            group ? count + ' kurye mahkûm edildi' : 'Mahkûmiyet',
             statement +
               (group
                 ? 'Güvenliğe saldırı nedeniyle her biriniz 45 saniye hapis cezası aldınız.'
                 : s.rehearsal
                   ? 'Denemede ceza 45 saniye.'
                   : 'Beş dakika cezaevinde kalacaksın.'),
-            'Cezayı başlat',
+            'Mapusun yolunu tut',
           ]
         : ['Beraat', statement + 'Kusurun kanıtlanamadı. İşine dönebilirsin.', 'Sokağa dön']
     }
     case 'cell':
+      if (c.kind === 'group')
+        return ['B-12 · ' + count + ' kişilik koğuş', 'Çubukla yürü, sürükleyerek etrafına bak.']
       return ['Cezaevi · B-12', 'Çubukla dolaş, ekranı sürükleyerek bak. Tahliyeye kalan süre']
     case 'release':
+      if (c.kind === 'group')
+        return ['Toplu tahliye', 'Koğuşun kapısı açıldı. Hepiniz serbestsiniz.', 'Koğuştan çık']
       return [
         'Tahliye',
         'Cezanı tamamladın. Eşyalarını teslim alıp kaldığın yerden devam edebilirsin.',

@@ -1,10 +1,10 @@
-import { residence, estateEntrance } from './duty.js?v=12'
+import { residence, estateEntrance } from './duty.js?v=13'
 import { sunlight } from './shift.js?v=10'
 import { islands, fences } from './surfaces.js?v=12'
 import land from './relief.js?v=4'
 import { config } from './settings.js?v=12'
 import data from './ankara.js?v=3'
-import { distance, clamp, inside } from './world.js?v=12'
+import { distance, clamp, inside } from './world.js?v=13'
 const base = document.createElement('canvas')
 base.width = 2048
 base.height = 2450

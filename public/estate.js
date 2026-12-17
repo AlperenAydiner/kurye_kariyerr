@@ -67,6 +67,7 @@ export function newFight() {
     time: 0,
     next: 2200,
     guard: 5,
+    combo: 0,
     player: 4,
     punch: -1000,
     cover: -1000,
@@ -77,7 +78,8 @@ export function newFight() {
 export function strike(f, range) {
   if (f.time - f.punch < 480 || f.time - f.cover < 510 || range > 2.15) return false
   f.punch = f.time
-  f.guard--
+  f.combo = (f.combo || 0) + 1
+  f.pending = true
   return true
 }
 export function blockHit(f) {
@@ -86,7 +88,11 @@ export function blockHit(f) {
 }
 export function spar(f, dt, range) {
   f.time += dt
-  if (f.time >= f.next) {
+  if (f.pending && f.time - f.punch >= 150) {
+    f.pending = false
+    if (range <= 2.2) f.guard--
+  }
+  if (f.time >= f.next && f.guard > 0) {
     f.blocked = f.time - f.cover < 620 || range > 2.2
     if (!f.blocked) f.player--
     f.hit = f.time

@@ -10,7 +10,7 @@ import {
   distance,
   spawn,
   nearest,
-} from '../public/world.js?v=12'
+} from '../public/world.js?v=13'
 import assert from 'node:assert/strict'
 import data from '../public/ankara.js'
 import { starts, bikes, cars, orderDelay, config } from '../public/settings.js?v=12'

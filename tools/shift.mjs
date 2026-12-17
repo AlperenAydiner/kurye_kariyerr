@@ -5,7 +5,7 @@ import {
   routeLength,
   bed,
   residence,
-} from '../public/duty.js?v=12'
+} from '../public/duty.js?v=13'
 import assert from 'node:assert/strict'
 import {
   day,
@@ -18,9 +18,9 @@ import {
   goal,
   fee,
 } from '../public/shift.js?v=10'
-import { tickCases } from '../public/incidents.js?v=12'
-import { dispatch } from '../public/dispatch.js?v=12'
-import { spawn, roadDistance, distance, route, valid } from '../public/world.js?v=12'
+import { tickCases } from '../public/incidents.js?v=13'
+import { dispatch } from '../public/dispatch.js?v=13'
+import { spawn, roadDistance, distance, route, valid } from '../public/world.js?v=13'
 
 const s = { count: 0, money: 0, stage: 'deliver', cargo: true }
 initShift(s)

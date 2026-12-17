@@ -1,6 +1,6 @@
-import { config, bikes } from './settings.js?v=9'
+import { config, bikes } from './settings.js?v=12'
 import * as T from './three/three.module.min.js'
-import { texture, Batch, box, ball, group, tube, link, mesh, sign } from './geometry.js?v=9'
+import { texture, Batch, box, ball, group, tube, link, mesh, sign } from './geometry.js?v=12'
 const dark = 0x1b1b26,
   denim = 0x24314a,
   white = 0xfff2d7,
@@ -24,30 +24,35 @@ export function person(parent, color, mode = 'pedestrian') {
   ball(torso, denim, 0, 0.015, 0, 0.215, 0.15, 0.165)
   tube(torso, skin, 0, 0.64, 0, 0.085, 0.21)
   const head = group(torso, 0, 0.813, 0)
+  let helmet, face
   if (courier) {
+    helmet = group(head)
     head.rotation.x = riding ? 0.23 : 0
-    ball(head, dark, 0, 0.015, 0, 0.198, 0.226, 0.213)
+    ball(helmet, dark, 0, 0.015, 0, 0.198, 0.226, 0.213)
     const shell = new T.MeshStandardMaterial({ color: 0x272a35, metalness: 0.34, roughness: 0.21 })
-    ball(head, shell, 0, 0.045, 0.006, 0.204, 0.216, 0.216)
-    ball(head, jacket, 0, 0.09, 0.015, 0.065, 0.18, 0.226)
-    ball(head, glass, 0, 0.008, -0.084, 0.207, 0.133, 0.183)
-    ball(head, dark, 0, -0.108, -0.059, 0.183, 0.105, 0.187)
+    ball(helmet, shell, 0, 0.045, 0.006, 0.204, 0.216, 0.216)
+    ball(helmet, jacket, 0, 0.09, 0.015, 0.065, 0.18, 0.226)
+    ball(helmet, glass, 0, 0.008, -0.084, 0.207, 0.133, 0.183)
+    ball(helmet, dark, 0, -0.108, -0.059, 0.183, 0.105, 0.187)
     for (const k of [-1, 1]) {
-      box(head, 0x11131b, k * 0.076, 0.104, 0.184, 0.049, 0.022, 0.041).rotation.z = k * 0.32
+      box(helmet, 0x11131b, k * 0.076, 0.104, 0.184, 0.049, 0.022, 0.041).rotation.z = k * 0.32
       box(torso, reflective, k * 0.214, 0.465, 0.071, 0.051, 0.082, 0.059).rotation.z = k * 0.43
     }
-    box(head, reflective, 0, -0.014, 0.217, 0.13, 0.026, 0.008)
-    for (const side of [-1, 1]) ball(head, dark, 0.197 * side, 0, 0, 0.024, 0.069, 0.076)
+    box(helmet, reflective, 0, -0.014, 0.217, 0.13, 0.026, 0.008)
+    for (const side of [-1, 1]) ball(helmet, dark, 0.197 * side, 0, 0, 0.024, 0.069, 0.076)
     box(torso, dark, 0, 0.39, 0.126, 0.39, 0.205, 0.081)
     box(torso, reflective, 0, 0.39, 0.17, 0.375, 0.038, 0.01)
     box(torso, reflective, 0, 0.18, 0.148, 0.31, 0.031, 0.014)
-  } else {
-    ball(head, skin, 0, 0, 0, 0.151, 0.188, 0.141)
-    ball(head, dark, 0, 0.101, 0.025, 0.165, 0.14, 0.158)
-    for (const side of [-1, 1]) ball(head, dark, 0.063 * side, 0.008, -0.13, 0.016, 0.021, 0.009)
+  }
+  if (!courier || !riding) {
+    face = group(head)
+    face.visible = !courier
+    ball(face, skin, 0, 0, 0, 0.151, 0.188, 0.141)
+    ball(face, dark, 0, 0.101, 0.025, 0.165, 0.14, 0.158)
+    for (const side of [-1, 1]) ball(face, dark, 0.063 * side, 0.008, -0.13, 0.016, 0.021, 0.009)
     if (mode === 'chef') {
-      tube(head, white, 0, 0.21, 0, 0.161, 0.16)
-      ball(head, white, 0, 0.29, 0, 0.208, 0.117, 0.19)
+      tube(face, white, 0, 0.21, 0, 0.161, 0.16)
+      ball(face, white, 0, 0.29, 0, 0.208, 0.117, 0.19)
       box(torso, white, 0, 0.28, -0.15, 0.295, 0.51, 0.036)
     }
   }
@@ -78,7 +83,7 @@ export function person(parent, color, mode = 'pedestrian') {
       arm.rotation.x = held && side === 1 ? 0.75 : -side * wave * 0.41
     }
   }
-  return { root, jacket, head, limbs, torso, stride }
+  return { root, jacket, head, helmet, face, limbs, torso, stride }
 }
 
 // Cross-sections run fore to aft. Each shell has its own nose, seat and fairing profile.

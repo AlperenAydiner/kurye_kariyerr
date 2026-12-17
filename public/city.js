@@ -1,26 +1,26 @@
-import { litSurface, vehicleLights, darkness } from './night.js?v=11'
-import { walkers } from './walkers.js?v=9'
-import { streetPhase } from './incidents.js?v=11'
-import { wildlife } from './wildlife.js?v=11'
-import { leaves, plant } from './trees.js?v=9'
-import { trafficSigns } from './signals.js?v=11'
-import { instruction, permitted, laneOffset, crossings } from './rules.js?v=9'
+import { litSurface, vehicleLights, darkness } from './night.js?v=12'
+import { walkers } from './walkers.js?v=12'
+import { streetPhase } from './incidents.js?v=12'
+import { wildlife } from './wildlife.js?v=12'
+import { leaves, plant } from './trees.js?v=12'
+import { trafficSigns } from './signals.js?v=12'
+import { instruction, permitted, laneOffset, crossings } from './rules.js?v=12'
 import { parked, nearby as actors, body, bikeHit, hits, parkedAt } from './contacts.js?v=9'
-import { floorHeight } from './surfaces.js?v=9'
-import { streetscape, utility } from './streetlife.js?v=11'
-import { decorations, avenueLamp } from './boulevard.js?v=9'
-import { streetWall } from './avenue.js?v=11'
-import { finish, quality } from './lighting.js?v=11'
-import { photo, streetDetails, signals } from './streets.js?v=11'
+import { floorHeight } from './surfaces.js?v=12'
+import { streetscape, utility } from './streetlife.js?v=12'
+import { decorations, avenueLamp } from './boulevard.js?v=12'
+import { streetWall } from './avenue.js?v=12'
+import { finish, quality } from './lighting.js?v=12'
+import { photo, streetDetails, signals } from './streets.js?v=12'
 import * as T from './three/three.module.min.js'
 import data from './ankara.js?v=3'
-import { config, cars } from './settings.js?v=9'
+import { config, cars } from './settings.js?v=12'
 import land from './relief.js?v=4'
-import { height, grade } from './terrain.js?v=9'
-import { landscape, furniture, landmark } from './district.js?v=9'
-import { scenery, infill, streetObstacle } from './world.js?v=11'
-import { Batch, group, box, sign, texture } from './geometry.js?v=9'
-import { places, obstructed, point, distance, bearing, ahead } from './world.js?v=11'
+import { height, grade } from './terrain.js?v=12'
+import { landscape, furniture, landmark } from './district.js?v=12'
+import { scenery, infill, streetObstacle } from './world.js?v=12'
+import { Batch, group, box, sign, texture } from './geometry.js?v=12'
+import { places, obstructed, point, distance, bearing, ahead } from './world.js?v=12'
 
 const plaster = [0xffd8a6, 0xfff0d9, 0xf2b89d, 0xe0e2d7, 0xfdcf83, 0xb8d4c8, 0xe8c8ba, 0xfaf3e2]
 const paint = [0xb54528, 0x868c77, 0x98402d, 0x95382b, 0x45475a]
@@ -568,6 +568,8 @@ function traffic(parent, mat, shadows) {
     const shown = []
     for (const { p, h, id, avenue, track } of candidates.sort((a, b) => a.range - b.range)) {
       if (shown.length >= config.traffic * 12) break
+      // Keep the short practice crossing visible regardless of the selected density.
+      if (s.crossing && distance(p, s.crossing.center) < 18) continue
       if (shown.some((v) => distance(p, v) < 4.8 && hits(v, p.x, p.y, 1.04))) continue
       const type =
         config.car >= 0
@@ -649,8 +651,8 @@ function pedestrians(parent, shadows) {
     for (const lane of nearby.slice().sort((a, b) => distance(a.mid, s) - distance(b.mid, s))) {
       const { first, mid, h, d, seed } = lane
       if (count >= config.crowd * 16 || distance(mid, s) > 80) break
-      if (seed === s.incident?.victim.seed || time < lane.absentUntil) {
-        if (seed === s.incident?.victim.seed) lane.absentUntil = time + 20000
+      if (seed === s.incident?.victim?.seed || time < lane.absentUntil) {
+        if (seed === s.incident?.victim?.seed) lane.absentUntil = time + 20000
         continue
       }
       const speed = ((1.06 + random(seed) * 0.6) * 0.001) / d
@@ -872,7 +874,7 @@ export function cityScene(parent) {
       mat.emissive.multiplyScalar(1 - darkness.value * 0.7)
       shadows.mesh.count = 0
       // Keep last frame's car footprints while the walkers choose their next step.
-      const cordon = streetPhase(s.incident?.phase)
+      const cordon = streetPhase(s.incident?.phase) && !s.incident.fled
       const carsBefore = actors.filter((a) => !a.radius)
       actors.length = 0
       actors.push(...carsBefore)

@@ -8,7 +8,7 @@ import {
   remaining,
   sentence,
   tickCases,
-} from '../public/incidents.js?v=11'
+} from '../public/incidents.js?v=12'
 import { nearby, body, struckWalker } from '../public/contacts.js?v=9'
 
 const player = { velocity: 14, stage: 'deliver', order: { home: 22 }, cargo: true }
@@ -20,7 +20,7 @@ assert.equal(struckWalker(0, 0, 0), walker)
 assert.equal(struckWalker(0, 0, Math.PI / 2), undefined)
 function scene(s, values) {
   crash(s, walker, null, () => values.shift())
-  for (const phase of ['impact', 'police', 'report', 'rescue', 'dispatch']) {
+  for (const phase of ['impact', 'call', 'police', 'report', 'rescue', 'dispatch']) {
     assert.equal(s.incident.phase, phase)
     if (durations[phase]) {
       assert.equal(tickCases(s, durations[phase] - 1, 0), false)

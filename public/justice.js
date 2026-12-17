@@ -1,6 +1,6 @@
 import * as T from './three/three.module.min.js'
-import { group, box, tube, ball, sign, texture } from './geometry.js?v=9'
-import { person } from './models.js?v=9'
+import { group, box, tube, ball, sign, texture } from './geometry.js?v=12'
+import { person } from './models.js?v=12'
 
 const dark = 0x1c2732,
   steel = 0x414e56,
@@ -89,7 +89,12 @@ function courtroom() {
     clerk.root.rotation.y = -k * 2.76
     bench(k * 2.21, 1.02, -1.2, 1.36)
   }
-  return { scene, judge }
+  const defendants = [-1, 1].map((k) => {
+    const v = person(scene, k === 1 ? 0xe24236 : 0xff8c23)
+    v.root.position.set(k * 0.83, 0, 0.69)
+    return v.root
+  })
+  return { scene, judge, defendants }
 }
 function prison() {
   const scene = room(true)
@@ -140,12 +145,17 @@ function prison() {
 }
 export function justice() {
   let court, cell, opened
-  return (renderer, camera, phase, time, yaw, pitch) => {
+  return (renderer, camera, incident, time, yaw, pitch) => {
+    const { phase } = incident
     const portrait = camera.aspect < 1
     if (phase === 'cell' || phase === 'release') {
       cell ??= prison()
       camera.fov = portrait ? 89 : 68
-      camera.position.set(0, 1.58, 1.62)
+      camera.position.set(
+        phase === 'cell' ? (incident.x ?? 0) : 0,
+        1.58,
+        phase === 'cell' ? (incident.z ?? 1.62) : 1.62,
+      )
       camera.rotation.set(-0.13 - pitch, -yaw, 0, 'YXZ')
       camera.updateProjectionMatrix()
       if (phase === 'cell') opened = null
@@ -154,8 +164,9 @@ export function justice() {
       renderer.render(cell.scene, camera)
     } else {
       court ??= courtroom()
+      for (const defendant of court.defendants) defendant.visible = incident.kind === 'group'
       court.judge.head.rotation.y = 0.12 * Math.sin(time * 0.002)
-      const close = phase === 'verdict'
+      const close = phase === 'verdict' && incident.kind !== 'group'
       camera.fov = portrait ? 65 : 43
       camera.position.set(0, 1.73, close ? (portrait ? 2.51 : 0.58) : portrait ? 4.25 : 2.24)
       camera.lookAt(portrait ? 0 : 1.17, portrait ? 1.42 : 1.52, -3.7)

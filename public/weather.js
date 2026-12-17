@@ -1,7 +1,7 @@
-import { photo } from './streets.js?v=11'
-import { quality, skyline } from './lighting.js?v=11'
+import { photo } from './streets.js?v=12'
+import { quality, skyline } from './lighting.js?v=12'
 import * as T from './three/three.module.min.js'
-import { height } from './terrain.js?v=9'
+import { height } from './terrain.js?v=12'
 
 const conditions = {
   clear: [0xe2e4df, 0.002, 0xffedd1, 2.58, 1.54, 0.43],
@@ -159,7 +159,7 @@ export function environment(scene) {
   const ambient = new T.Color(0x90adf8)
   const pavement = new T.Color(0x655878)
   return (s, camera, time, solar) => {
-    const outside = s.scene === 'city'
+    const outside = s.scene === 'city' || s.scene === 'estate'
     const [fog, density, color, power, light, cloud] = conditions[s.weather] || conditions.clear
     const { night, dusk, angle, elevation } = solar
     const direction = uniforms.solarDirection.value
@@ -181,7 +181,7 @@ export function environment(scene) {
     if (scene.environment) scene.environmentIntensity = outside ? 0.58 - night * 0.51 : 0.58
     const x = Math.round(s.x),
       z = Math.round(s.y),
-      y = outside ? height(x, z) : 0
+      y = s.scene === 'city' ? height(x, z) : 0
     sun.target.position.set(x, y, z)
     if (outside) {
       // Shift the key light from sun to moon while the horizon is dim.
@@ -193,7 +193,7 @@ export function environment(scene) {
       )
       sun.intensity = (power * (1 - night) + 0.34 * night) * Math.min(1, Math.abs(elevation) * 4)
       sun.color.set(color).lerp(gold, dusk).lerp(moonLight, night)
-      fill.intensity = light * (1 - night) + 0.57 * night
+      fill.intensity = light * (1 - night) + (s.scene === 'estate' ? 1.38 : 0.57) * night
       fill.color.set(0xe3efff).lerp(ambient, night)
       fill.groundColor.set(0xe7d0b4).lerp(pavement, night)
     } else {

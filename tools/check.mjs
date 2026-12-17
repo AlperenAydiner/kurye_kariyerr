@@ -1,4 +1,4 @@
-import { tour } from '../public/boulevard.js?v=9'
+import { tour } from '../public/boulevard.js?v=12'
 import {
   scenery,
   streetObstacle,
@@ -10,11 +10,11 @@ import {
   distance,
   spawn,
   nearest,
-} from '../public/world.js?v=11'
+} from '../public/world.js?v=12'
 import assert from 'node:assert/strict'
 import data from '../public/ankara.js'
-import { starts, bikes, cars, orderDelay, config } from '../public/settings.js?v=9'
-import { height, grade } from '../public/terrain.js?v=9'
+import { starts, bikes, cars, orderDelay, config } from '../public/settings.js?v=12'
+import { height, grade } from '../public/terrain.js?v=12'
 assert.equal(bikes[0].speed, 80)
 assert.equal(bikes.length, 5)
 assert.equal(cars.length, 8)

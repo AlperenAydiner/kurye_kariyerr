@@ -12,7 +12,7 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2312131d'/%3E%3Cpath d='M17 3 4 19h10l-3 10 17-17H18L23 3Z' fill='orange'/%3E%3C/svg%3E"
     />
     <title>Kurye Kariyeri • Ankara</title>
-    <link rel="stylesheet" href="style.css?v=11" />
+    <link rel="stylesheet" href="style.css?v=12" />
   </head>
   <body>
     <main id="home">
@@ -25,6 +25,10 @@
       </div>
       <div class="start">
         <button id="start"><i data-icon="play"></i><span>Kariyere Başla</span></button>
+        <div class="trials" aria-label="Kariyeri etkilemeyen denemeler">
+          <button id="crashTrial"><i data-icon="bike"></i><span>Kaza ve polis<small>Senaryoyu dene</small></span></button>
+          <button id="siteTrial"><i data-icon="home"></i><span>Site güvenliği<small>Senaryoyu dene</small></span></button>
+        </div>
         <button class="help" data-action="help"><i data-icon="help"></i> Nasıl oynanır?</button>
       </div>
       <div class="utilities">
@@ -66,6 +70,7 @@
         <p id="caseDetail"></p>
         <time id="countdown" hidden></time>
         <button id="caseNext" hidden></button>
+        <button id="caseAlt" hidden></button>
       </aside>
       <div id="stick"><div></div></div>
       <div id="arrows" hidden>
@@ -80,6 +85,9 @@
         <button id="brake" aria-label="Fren ve geri vites">FREN</button>
         <button id="gas" aria-label="Gaz">GAZ</button>
       </div>
+      <div id="combat" hidden>
+        <button id="guardBlock">Koru</button><button id="strike">Vur</button>
+      </div>
       <div id="actions">
         <button id="ride" class="chip"></button>
         <button id="action" class="go"></button>
@@ -88,6 +96,6 @@
     <div id="overlay" hidden>
       <section role="dialog" aria-modal="true" aria-labelledby="panelTitle" id="panel"></section>
     </div>
-    <script type="module" src="game.js?v=11"></script>
+    <script type="module" src="game.js?v=12"></script>
   </body>
 </html>

@@ -1,10 +1,10 @@
 import * as T from './three/three.module.min.js'
-import { group, box, ball, tube, sign, Batch, texture, mesh } from './geometry.js?v=9'
-import { car } from './city.js?v=11'
-import { person } from './models.js?v=9'
-import { walkers } from './walkers.js?v=9'
-import { floorHeight } from './surfaces.js?v=9'
-import { durations } from './incidents.js?v=11'
+import { group, box, ball, tube, sign, Batch, texture, mesh } from './geometry.js?v=12'
+import { car } from './city.js?v=12'
+import { person } from './models.js?v=12'
+import { walkers } from './walkers.js?v=12'
+import { floorHeight } from './surfaces.js?v=12'
+import { durations } from './incidents.js?v=12'
 
 const white = 0xf5f5ee,
   navy = 0x152949,
@@ -14,7 +14,7 @@ const ease = (x) => {
   x = Math.max(0, Math.min(x, 1))
   return x * x * (3 - 2 * x)
 }
-function vehicle(parent, ambulance) {
+export function vehicle(parent, ambulance) {
   const root = group(parent)
   const b = new Batch()
   car(b, 0, 0, 0, white, ambulance ? 6 : 0)
@@ -165,7 +165,11 @@ export function response(scene) {
     }
     const place = (obj, x, z) => obj.position.set(x, ground(x, z), z)
     const fall = phase === 'impact' ? ease(ms / 740) : 1
-    const police = phase === 'impact' ? 0 : phase === 'police' ? ms : durations.police
+    const police = ['impact', 'call'].includes(phase)
+      ? 0
+      : phase === 'police'
+        ? ms
+        : durations.police
     const rescue = phase === 'dispatch' ? durations.rescue : phase === 'rescue' ? ms : 0
     const arrival = ease((police - 100) / 2730)
     const walk = ease((police - 2670) / 1760)

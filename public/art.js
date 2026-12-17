@@ -1,19 +1,21 @@
-import { nightLights, darkness } from './night.js?v=11'
+import { walkers } from './walkers.js?v=12'
+import { nightLights, darkness } from './night.js?v=12'
 import { sunlight } from './shift.js?v=10'
-import { justice } from './justice.js?v=9'
-import { response } from './response.js?v=11'
-import { streetPhase } from './incidents.js?v=11'
-import { floorHeight } from './surfaces.js?v=9'
-import { config } from './settings.js?v=9'
-import { quality, reflect } from './lighting.js?v=11'
-import { height, grade } from './terrain.js?v=9'
-import { environment } from './weather.js?v=11'
+import { justice } from './justice.js?v=12'
+import { garden } from './garden.js?v=12'
+import { response, vehicle } from './response.js?v=12'
+import { streetPhase } from './incidents.js?v=12'
+import { floorHeight } from './surfaces.js?v=12'
+import { config } from './settings.js?v=12'
+import { quality, reflect } from './lighting.js?v=12'
+import { height, grade } from './terrain.js?v=12'
+import { environment } from './weather.js?v=12'
 import * as T from './three/three.module.min.js'
-import { cityScene } from './city.js?v=11'
-import { interiors } from './interiors.js?v=11'
-import { person, motorcycle, parcel } from './models.js?v=9'
-import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js?v=11'
-import { mesh, group, texture } from './geometry.js?v=9'
+import { cityScene } from './city.js?v=12'
+import { interiors } from './interiors.js?v=12'
+import { person, motorcycle, parcel } from './models.js?v=12'
+import { point, clamp, distance, bearing, ahead, obstructed, doors } from './world.js?v=12'
+import { mesh, group, texture } from './geometry.js?v=12'
 
 export const cameras = ['Takip', 'Geniş açı', 'Kask', 'Cadde']
 export const turn = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
@@ -127,6 +129,9 @@ function setup(canvas) {
     frames = 0
   const trial = justice()
   let rescue,
+    estate,
+    crossing,
+    patrol,
     lastTap = null,
     centerAfter = 0,
     heading = null,
@@ -179,8 +184,8 @@ function setup(canvas) {
     drag.x = e.clientX
     drag.y = e.clientY
   }
-  function positionCamera(s, line, anim, dt) {
-    const outside = s.scene === 'city',
+  function positionCamera(s, line, anim, dt, following) {
+    const outside = s.scene === 'city' || s.scene === 'estate',
       helmet = s.riding && s.camera === 2
     const portrait = camera.aspect < 1
     if (heading === null || prevScene !== s.scene) {
@@ -200,12 +205,21 @@ function setup(canvas) {
       pitch *= Math.exp(-dt * 6)
       yaw *= Math.exp(-dt * 6)
     }
-    if (s.riding || !outside)
+    if (s.riding || !outside || (s.scene === 'estate' && following))
       heading += turn(heading, s.heading) * (1 - Math.exp(-dt * (helmet ? 16 : 7)))
     cameraBearing = heading + yaw
     camera.fov = portrait ? 63 : 53
     let eye, focus, tilt
-    if (anim?.kind === 'lift') {
+    if (s.stage === 'fight') {
+      // View the two opponents across the lane. Keep space for the thumb controls.
+      const center = point(s.x * 0.65 + 1.8 * 0.35, s.y * 0.65 + 1.1 * 0.35)
+      cameraBearing = 0.98 + yaw
+      eye = v(
+        ahead(center, cameraBearing, -(portrait ? 4.05 : 5.1)),
+        clamp(3.26 + pitch * 2, 1.1, 6),
+      )
+      focus = v(center, 1)
+    } else if (anim?.kind === 'lift') {
       eye = new T.Vector3(0, 1.6, portrait ? 5.6 : 5)
       focus = new T.Vector3(0, 1.6, 0)
     } else if (!outside) {
@@ -243,7 +257,7 @@ function setup(canvas) {
       let d = radius * Math.cos(orbit)
       for (let t = 0.34; t < d; t += 0.22) {
         const p = ahead(pos, h, -t)
-        if (obstructed(p.x, p.y, 0.26)) {
+        if (s.scene === 'city' && obstructed(p.x, p.y, 0.26)) {
           d = Math.max(0.18, t - 0.23)
           break
         }
@@ -255,7 +269,7 @@ function setup(canvas) {
         else walker.root.visible = false
       }
     }
-    if (outside) {
+    if (s.scene === 'city') {
       eye.y += height(eye.x, eye.z)
       focus.y += height(focus.x, focus.z)
     }
@@ -272,7 +286,7 @@ function setup(canvas) {
   function eyeToPoint(eye) {
     return point(eye.x, eye.z)
   }
-  return function render(s, company, line, time, anim) {
+  return function render(s, company, line, time, anim, following) {
     const dt = clamp((time - lastTime) / 1000, 0, 0.1)
     lastTime = time
     const w = canvas.clientWidth,
@@ -303,17 +317,39 @@ function setup(canvas) {
         delete s.pan
       }
       pitch = clamp(pitch, -1.69, 1.43)
-      trial(renderer, camera, incident.phase, time, yaw, pitch)
+      cameraBearing = yaw
+      trial(renderer, camera, incident, time, yaw, pitch)
       return
     }
     const city = s.scene === 'city'
+    const site = s.scene === 'estate'
     const solar = sunlight(s)
+    if (site) estate ??= garden(scene)
+    if (estate) estate.root.visible = site
+    if (s.crossing) crossing ??= walkers(scene, 1)
+    if (crossing) {
+      crossing.begin()
+      const p = s.crossing
+      if (city && p)
+        crossing.draw(p.seed, p.x, floorHeight(p.x, p.y), p.y, p.a, p.moving ? time : 0, true)
+      crossing.finish()
+    }
+    if (s.chase) patrol ??= vehicle(scene, false)
+    if (patrol) {
+      patrol.root.visible = !!s.chase
+      if (s.chase) {
+        const p = s.chase.patrol
+        patrol.root.position.set(p.x, floorHeight(p.x, p.y), p.y)
+        patrol.root.rotation.y = -p.heading
+        patrol.flash(time)
+      }
+    }
     darkness.value = city ? solar.night : 0
     world.city.visible = city
     if (city) world.update(s, time)
     rooms(s, anim)
-    const parked = s.riding ? s : s.park
-    bike.root.visible = shade.visible = city
+    const parked = s.riding ? s : site ? s.site.park : s.park
+    bike.root.visible = shade.visible = city || site
     const base = city ? floorHeight(s.x, s.y) : 0
     const roadY = city ? floorHeight(parked.x, parked.y) : 0
     bike.root.position.copy(v(parked, roadY))
@@ -321,7 +357,7 @@ function setup(canvas) {
     bike.root.rotation.x = city
       ? Math.atan(grade(parked.x, parked.y, s.riding ? s.heading : s.parkAngle))
       : 0
-    bike.root.rotation.y = -(s.riding ? s.heading : s.parkAngle)
+    bike.root.rotation.y = -(s.riding ? s.heading : site ? s.site.angle : s.parkAngle)
     shade.position.copy(v(parked, roadY + 0.062))
     shade.rotation.order = 'YXZ'
     shade.rotation.y = bike.root.rotation.y
@@ -337,6 +373,9 @@ function setup(canvas) {
     walker.root.position.copy(anim?.kind === 'lift' ? new T.Vector3() : v(s, base))
     walker.root.rotation.y = anim?.kind === 'lift' ? Math.PI : -s.heading
     walker.stride(time, s.moving, s.held)
+    walker.helmet.visible = !s.site?.allowed
+    walker.face.visible = !!s.site?.allowed
+    if (site) estate.update(s, walker, time)
     for (const model of [rider, walker]) model.jacket.color.set(company.color)
     pack.visible = Boolean(s.held || s.stage === 'pickup' || (anim && anim.kind !== 'lift'))
     if (pack.visible) {
@@ -356,8 +395,8 @@ function setup(canvas) {
       } else pack.position.copy(s.held ? hand : desk)
     }
     navigate(s, line, time, anim)
-    positionCamera(s, line, anim, dt)
-    if (incident) {
+    positionCamera(s, line, anim, dt, following)
+    if (incident && !incident.fled) {
       rescue ??= response(scene)
       rescue.root.visible = true
       if (incident.phase !== 'impact' || incident.ms > 720)
